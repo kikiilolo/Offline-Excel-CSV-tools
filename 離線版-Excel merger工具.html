@@ -1,0 +1,2202 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>離線多檔 Excel / CSV 合併與彙整稽核工具</title>
+  <!-- 嘗試載入同目錄本機 xlsx.full.min.js（絕不連網抓取外部 CDN） -->
+  <script src="./xlsx.full.min.js" defer onerror="window.__XLSX_LOAD_FAILED__ = true;"></script>
+  <style>
+    :root {
+      --primary: #106898;
+      --primary-dark: #0b4f74;
+      --primary-light: #e6f2f8;
+      --primary-border: #b6d7e8;
+      --bg-page: #f3f6f9;
+      --bg-card: #ffffff;
+      --text-main: #1b2a38;
+      --text-muted: #5b6d7e;
+      --border: #d5dde5;
+      --border-light: #e9eff4;
+      --success: #16794f;
+      --success-bg: #e7f6ee;
+      --warning: #9a6000;
+      --warning-bg: #fff6e0;
+      --danger: #b42318;
+      --danger-bg: #fdecec;
+      --neutral-bg: #eef2f6;
+      --shadow-sm: 0 1px 2px rgba(16, 42, 67, 0.06);
+      --shadow-md: 0 4px 12px rgba(16, 42, 67, 0.08);
+      --radius: 8px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 頁首 */
+    .app-header {
+      background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+      color: #ffffff;
+      padding: 16px 24px;
+      box-shadow: var(--shadow-md);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.85);
+    }
+    .header-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-offline {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+    .badge-dot.warn { background: #fbbf24; }
+    .badge-success { background: var(--success-bg); color: var(--success); border: 1px solid #b8e6cd; }
+    .badge-warning { background: var(--warning-bg); color: var(--warning); border: 1px solid #f4d58d; }
+    .badge-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #f5c2c0; }
+    .badge-info { background: var(--primary-light); color: var(--primary-dark); border: 1px solid var(--primary-border); }
+    .badge-neutral { background: var(--neutral-bg); color: var(--text-muted); border: 1px solid var(--border); }
+
+    /* 主容器 */
+    .container {
+      max-width: 1440px;
+      margin: 20px auto 48px;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* 提示橫幅 */
+    .alert-banner {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      font-size: 13px;
+    }
+    .alert-banner.warn {
+      background: var(--warning-bg);
+      border-color: #f0cf7b;
+      color: #6b4300;
+    }
+    .alert-banner.ok {
+      background: var(--success-bg);
+      border-color: #b4e4c9;
+      color: #0e5235;
+    }
+    .alert-banner code {
+      font-family: var(--font-mono);
+      background: rgba(0, 0, 0, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+
+    /* 步驟卡片 */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #fafcfe;
+    }
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .card-desc {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .card-body {
+      padding: 18px;
+    }
+
+    /* 按鈕 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: #f1f5f9; border-color: #b8c5d1; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); border-color: var(--primary-dark); }
+    .btn-danger-outline {
+      color: var(--danger);
+      border-color: #f0b8b5;
+      background: #fff;
+    }
+    .btn-danger-outline:hover:not(:disabled) { background: var(--danger-bg); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* 上傳拖曳區 */
+    .dropzone {
+      border: 2px dashed var(--primary-border);
+      background: #f6fafd;
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+    .dropzone-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      margin: 8px 0 4px;
+    }
+    .dropzone-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    /* 表單元素 */
+    select, input[type="text"], input[type="number"], input[type="search"] {
+      font-family: inherit;
+      font-size: 13px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      color: var(--text-main);
+      outline: none;
+    }
+    select:focus, input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(16, 104, 152, 0.14);
+    }
+    label.inline-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* 網格排版 */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 1024px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    }
+    @media (max-width: 768px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: 1fr; }
+      .container { padding: 0 12px; }
+    }
+
+    /* 統計 KPI 卡片 */
+    .kpi-card {
+      background: #fafcfe;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .kpi-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      font-family: var(--font-mono);
+    }
+    .kpi-value.danger { color: var(--danger); }
+    .kpi-value.warning { color: var(--warning); }
+    .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* 設定區塊 */
+    .panel {
+      background: #f8fafc;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+    }
+    .panel-title {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .form-row:last-child { margin-bottom: 0; }
+    .form-row label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .checkbox-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+    }
+
+    /* 表格 */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      max-height: 460px;
+      overflow-y: auto;
+      background: #fff;
+    }
+    .table-wrap.short { max-height: 300px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      text-align: left;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: #eaf1f6;
+      color: #12344d;
+      font-weight: 700;
+      padding: 9px 10px;
+      border-bottom: 2px solid var(--primary-border);
+      white-space: nowrap;
+      user-select: none;
+    }
+    thead th.sortable { cursor: pointer; }
+    thead th.sortable:hover { background: #dce8f1; }
+    tbody td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    tbody tr:nth-child(even) { background: #fbfcfd; }
+    tbody tr:hover { background: #edf5fa; }
+    tbody tr.clickable { cursor: pointer; }
+    tbody tr.row-warning { background: #fff9eb; }
+    tbody tr.row-danger { background: #fff1f1; }
+    td.num, th.num { text-align: right; font-family: var(--font-mono); }
+    td.mono { font-family: var(--font-mono); font-size: 12px; }
+    .empty-state {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* 分頁 Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 2px solid var(--border-light);
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab-btn:hover { color: var(--primary); }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* 工具列 */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    /* 標籤 Chip */
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip.selected {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Modal / 通知 Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      background: #1b2a38;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      box-shadow: var(--shadow-md);
+      border-left: 4px solid var(--primary);
+    }
+    .toast.success { border-left-color: #22c55e; }
+    .toast.error { border-left-color: #ef4444; }
+    .toast.warn { border-left-color: #f59e0b; }
+
+    .hidden { display: none !important; }
+
+    /* 列印樣式 */
+    @media print {
+      .app-header { position: static; background: #106898 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .no-print { display: none !important; }
+      .card { box-shadow: none; break-inside: avoid; }
+      .table-wrap { max-height: none; overflow: visible; }
+      body { background: #fff; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頁首 -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <path d="M3 9h18M3 15h18M9 3v18"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">多檔 Excel / CSV 離線合併與彙整稽核工具</h1>
+          <p class="brand-sub">Schema 對齊・主鍵比對合併・確定性彙整・異常稽核報表</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="badge badge-offline" title="所有檔案解析與運算均於瀏覽器本機記憶體完成">
+          <span class="badge-dot"></span>
+          本機離線模式｜零資料上傳
+        </span>
+        <span id="xlsxStatusBadge" class="badge badge-offline">
+          <span class="badge-dot warn"></span>
+          偵測 Excel 引擎中...
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- 離線依賴狀態提示 -->
+    <div id="xlsxNoticeBanner" class="alert-banner warn hidden">
+      <div>
+        <strong>未偵測到本機 <code>./xlsx.full.min.js</code>（離線安全模式）：</strong>
+        本工具<strong>不會自動連網抓取任何 CDN</strong>。您目前仍可完整使用 <strong>CSV 匯入/匯出</strong>、<strong>欄位對齊</strong>、<strong>合併彙整</strong> 與 <strong>一鍵範例資料</strong>。
+        若需直接讀取與匯出 <code>.xlsx / .xls</code>，請將離線版 <code>xlsx.full.min.js</code>（SheetJS）放置於本 HTML 檔案的<strong>同一資料夾</strong>後重新整理頁面。
+      </div>
+      <button type="button" class="btn btn-sm" onclick="this.parentElement.classList.add('hidden')">關閉提示</button>
+    </div>
+
+    <!-- 步驟 1：檔案匯入 -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <span class="step-num">1</span>
+          <div>
+            <h2 class="card-title">檔案匯入與工作表選擇</h2>
+            <p class="card-desc">支援批次拖曳或點選 .xlsx、.xls、.csv；可指定讀取特定工作表或合併所有同名工作表</p>
+          </div>
+        </div>
+        <div class="btn-group no-print">
+          <button type="button" id="btnLoadSample" class="btn btn-primary">
+            一鍵載入範例資料（3 通路差異情境）
+          </button>
+          <button type="button" id="btnImportConfig" class="btn">
+            載入映射設定 JSON
+          </button>
+          <input type="file" id="configFileInput" accept=".json" class="hidden" />
+          <button type="button" id="btnClearAll" class="btn btn-danger-outline">
+            清空所有檔案
+          </button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="dropzone" class="dropzone no-print" tabindex="0" role="button" aria-label="拖曳或點擊選擇檔案">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#106898" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <div class="dropzone-title">拖曳多個 Excel / CSV 檔案至此處，或點擊選擇檔案</div>
+          <p class="dropzone-sub">支援 UTF-8 / Big5 常見 CSV 編碼自動偵測；.xlsx/.xls 需同目錄存在 ./xlsx.full.min.js</p>
+          <input type="file" id="fileInput" multiple accept=".xlsx,.xls,.csv" class="hidden" />
+        </div>
+
+        <div id="importedFilesSection" class="hidden" style="margin-top: 14px;">
+          <div class="table-wrap short">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 56px;">序號</th>
+                  <th>檔案名稱</th>
+                  <th>格式 / 大小</th>
+                  <th>工作表讀取模式</th>
+                  <th>偵測筆數 / 欄數</th>
+                  <th style="width: 90px;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="importedFilesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 步驟 2：欄位對齊與合併規則 -->
+    <section class="card" id="schemaSection">
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <span class="step-num">2</span>
+          <div>
+            <h2 class="card-title">欄位對齊（Schema Mapping）與合併清洗規則</h2>
+            <p class="card-desc">自動掃描表頭並套用別名映射；支援縱向堆疊（Append）與主鍵比對合併（Upsert / Join）</p>
+          </div>
+        </div>
+        <div class="btn-group no-print">
+          <button type="button" id="btnAutoMap" class="btn btn-sm">重新自動映射別名</button>
+          <button type="button" id="btnExportConfig" class="btn btn-sm">匯出映射設定 JSON</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="grid-3" style="margin-bottom: 16px;">
+          <!-- 合併模式 -->
+          <div class="panel">
+            <h3 class="panel-title">合併模式</h3>
+            <div class="form-row">
+              <label for="mergeMode">選擇合併方式</label>
+              <select id="mergeMode">
+                <option value="append">縱向堆疊（Append）＋ 稽核來源欄</option>
+                <option value="upsert">主鍵比對合併（Upsert / Join）</option>
+              </select>
+            </div>
+            <div id="upsertOptions" class="hidden">
+              <div class="form-row">
+                <label for="primaryKeyField">指定主鍵標準欄位</label>
+                <select id="primaryKeyField"></select>
+              </div>
+              <div class="form-row">
+                <label for="conflictStrategy">重複主鍵處理策略</label>
+                <select id="conflictStrategy">
+                  <option value="latest">保留最新（依匯入序號/日期覆蓋）</option>
+                  <option value="sum">累加數值欄位（非數值保留最新）</option>
+                  <option value="flag">標記衝突（全部保留並註記）</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 欄位處理政策 -->
+          <div class="panel">
+            <h3 class="panel-title">缺欄與未對應欄位</h3>
+            <div class="form-row">
+              <label for="missingFieldPolicy">缺少標準欄位時</label>
+              <select id="missingFieldPolicy">
+                <option value="empty">補空值（""）</option>
+                <option value="default">補下方設定的預設值</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="defaultMissingValue">缺欄預設值</label>
+              <input type="text" id="defaultMissingValue" placeholder="例如：N/A 或 未填寫" value="—" />
+            </div>
+            <div class="form-row">
+              <label for="unmappedPolicy">未勾選/未對應的原始欄位</label>
+              <select id="unmappedPolicy">
+                <option value="extra">保留至「額外欄位（JSON）」</option>
+                <option value="exclude">直接排除</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 資料清洗 -->
+          <div class="panel">
+            <h3 class="panel-title">資料清洗與去重</h3>
+            <div class="checkbox-grid" style="flex-direction: column; gap: 8px;">
+              <label class="inline-check">
+                <input type="checkbox" id="cleanTrim" checked />
+                去除前後空白字元
+              </label>
+              <label class="inline-check">
+                <input type="checkbox" id="cleanFullWidth" checked />
+                全半形數字 / 貨幣符號標準化
+              </label>
+              <label class="inline-check">
+                <input type="checkbox" id="cleanDate" checked />
+                日期格式標準化（YYYY-MM-DD）
+              </label>
+              <label class="inline-check">
+                <input type="checkbox" id="cleanEmptyRows" checked />
+                自動過濾全空白列
+              </label>
+              <div style="display: flex; align-items: center; gap: 8px; margin-top: 2px;">
+                <label for="dupMode" style="font-size: 12px; color: var(--text-muted); white-space: nowrap;">重複列偵測：</label>
+                <select id="dupMode" style="flex: 1;">
+                  <option value="flag">僅標記（保留稽核）</option>
+                  <option value="dedupe">自動去重（保留第一筆）</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 欄位映射表 -->
+        <div class="table-wrap short">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 60px;">保留</th>
+                <th>原始表頭名稱（跨檔聯集）</th>
+                <th>出現檔案數</th>
+                <th>標準欄位名稱（可重新命名/對齊）</th>
+                <th>推論型別</th>
+                <th>別名提示</th>
+              </tr>
+            </thead>
+            <tbody id="schemaMappingBody">
+              <tr>
+                <td colspan="6" class="empty-state">尚未匯入任何檔案，請先拖曳檔案或點擊「一鍵載入範例資料」。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; margin-top: 14px;" class="no-print">
+          <button type="button" id="btnRunMerge" class="btn btn-primary" disabled>
+            執行合併、清洗與確定性彙整 →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 步驟 3：確定性彙整與結果檢視 -->
+    <section class="card" id="resultSection">
+      <div class="card-header">
+        <div class="card-title-wrap">
+          <span class="step-num">3</span>
+          <div>
+            <h2 class="card-title">確定性彙整引擎與稽核報表</h2>
+            <p class="card-desc">純 JavaScript 運算，支援多層分組、異常值標記、點擊下鑽原始來源列</p>
+          </div>
+        </div>
+        <div class="btn-group no-print">
+          <button type="button" id="btnExportXlsx" class="btn btn-primary" disabled>
+            匯出合併後 .xlsx
+          </button>
+          <button type="button" id="btnExportCsv" class="btn" disabled>
+            匯出明細 .csv (UTF-8 BOM)
+          </button>
+          <button type="button" id="btnPrintReport" class="btn" disabled>
+            列印 / 存檔摘要報表
+          </button>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <!-- KPI 總覽 -->
+        <div class="grid-4" style="margin-bottom: 16px;">
+          <div class="kpi-card">
+            <div class="kpi-label">合併前原始總列數</div>
+            <div class="kpi-value" id="kpiRawCount">0</div>
+            <div class="kpi-sub" id="kpiFileCount">0 個檔案 / 0 個工作表</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">清洗合併後有效筆數</div>
+            <div class="kpi-value" id="kpiMergedCount">0</div>
+            <div class="kpi-sub" id="kpiFilteredSub">已過濾空列/作廢/去重：0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">數值指標總額</div>
+            <div class="kpi-value" id="kpiTotalAmount">$0</div>
+            <div class="kpi-sub" id="kpiMetricLabel">目前指標：金額 / 實收金額</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">稽核異常 / 警告</div>
+            <div class="kpi-value" id="kpiAnomalyCount">0</div>
+            <div class="kpi-sub" id="kpiAnomalySub">負數 / 缺主鍵 / 重複衝突</div>
+          </div>
+        </div>
+
+        <!-- 彙整設定列 -->
+        <div class="panel no-print" style="margin-bottom: 16px;">
+          <div class="grid-3">
+            <div class="form-row">
+              <label>分組維度（可多選，依點選順序分組）</label>
+              <div id="groupDimChips" class="chip-list">
+                <span style="font-size: 12px; color: var(--text-muted);">執行合併後顯示可用維度</span>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>彙整數值指標欄位 / 統計方式</label>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <select id="metricField" style="flex: 1; min-width: 120px;"></select>
+                <select id="uniqueField" style="flex: 1; min-width: 120px;" title="唯一值計數欄位"></select>
+              </div>
+              <div style="font-size: 11px; color: var(--text-muted);">左：加總/平均/最大/最小欄位；右：唯一值計數欄位</div>
+            </div>
+            <div class="form-row">
+              <label>快速篩選</label>
+              <div class="checkbox-grid" style="flex-direction: column; gap: 6px;">
+                <label class="inline-check">
+                  <input type="checkbox" id="excludeCancelled" checked />
+                  排除「作廢 / 退貨 / 取消 / 已退款」狀態
+                </label>
+                <label class="inline-check">
+                  <input type="checkbox" id="onlyAnomalies" />
+                  明細僅顯示含異常/衝突標記之列
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分頁 Tabs -->
+        <div class="tabs no-print">
+          <button type="button" class="tab-btn active" data-tab="tabSummary">彙整總表</button>
+          <button type="button" class="tab-btn" data-tab="tabDetail">
+            合併明細 <span id="detailCountBadge" class="badge badge-neutral">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="tabAudit">
+            Schema 與異常稽核報告 <span id="auditCountBadge" class="badge badge-neutral">0</span>
+          </button>
+        </div>
+
+        <!-- Tab 1: 彙整總表 -->
+        <div id="tabSummary" class="tab-panel active">
+          <div class="toolbar no-print">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <input type="search" id="summarySearch" placeholder="搜尋分組關鍵字..." style="width: 240px;" />
+              <span style="font-size: 12px; color: var(--text-muted);">提示：點擊任一彙整列可自動下鑽至「合併明細」查看原始來源列</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="summaryTable">
+              <thead id="summaryHead"></thead>
+              <tbody id="summaryBody">
+                <tr><td class="empty-state">請先匯入檔案並點擊「執行合併、清洗與確定性彙整」。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 2: 合併明細 -->
+        <div id="tabDetail" class="tab-panel">
+          <div class="toolbar no-print">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <input type="search" id="detailSearch" placeholder="搜尋明細內容..." style="width: 240px;" />
+              <span id="drillFilterTag" class="badge badge-info hidden">
+                <span id="drillFilterText">下鑽篩選中</span>
+                <button type="button" id="btnClearDrill" style="background:none;border:none;color:inherit;cursor:pointer;font-weight:700;padding:0 2px;">✕</button>
+              </span>
+            </div>
+            <div style="font-size: 12px; color: var(--text-muted);" id="detailInfoText">顯示 0 筆</div>
+          </div>
+          <div class="table-wrap">
+            <table id="detailTable">
+              <thead id="detailHead"></thead>
+              <tbody id="detailBody">
+                <tr><td class="empty-state">尚無合併明細資料。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 3: Schema 與異常稽核報告 -->
+        <div id="tabAudit" class="tab-panel">
+          <div class="toolbar no-print">
+            <div style="font-size: 13px; font-weight: 600; color: var(--text-main);">自動偵測之缺漏欄位、型別衝突、負數金額、缺主鍵與重複衝突清單</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 90px;">嚴重程度</th>
+                  <th style="width: 130px;">稽核類別</th>
+                  <th style="width: 180px;">來源檔案 / 工作表</th>
+                  <th style="width: 90px;">原始列號</th>
+                  <th>說明與建議處置</th>
+                </tr>
+              </thead>
+              <tbody id="auditBody">
+                <tr><td colspan="5" class="empty-state">尚無稽核紀錄。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toastContainer" class="toast-container no-print"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. 全域狀態與別名映射字典
+      // ============================================================
+      const ALIAS_DICT = [
+        { std: '訂單編號', type: 'string', aliases: ['訂單編號', '單號', 'orderno', 'order_no', 'orderid', 'order_id', '交易編號', '平台單號'] },
+        { std: '訂單日期', type: 'date', aliases: ['訂單日期', '日期', '出貨日期', '下單日期', '交易日期', '成交日期', 'orderdate', 'date'] },
+        { std: '通路來源', type: 'string', aliases: ['通路', '通路來源', '平台', '來源', '商店', 'channel', 'source'] },
+        { std: '商品名稱', type: 'string', aliases: ['商品名稱', '品名', '商品', '產品名稱', 'product', 'itemname', 'item'] },
+        { std: '商品SKU', type: 'string', aliases: ['sku', '商品sku', '貨號', '品號', '料號', 'itemcode'] },
+        { std: '數量', type: 'number', aliases: ['數量', '件數', '出貨數量', 'qty', 'quantity', 'count'] },
+        { std: '單位', type: 'string', aliases: ['單位', 'unit', '計量單位'] },
+        { std: '金額', type: 'number', aliases: ['金額', '小計', '實收金額', '總額', '成交金額', '應收金額', 'amount', 'total', 'subtotal', 'price'] },
+        { std: '狀態', type: 'string', aliases: ['狀態', '訂單狀態', '配送狀態', '交易狀態', 'status', 'state'] },
+        { std: '配送溫層', type: 'string', aliases: ['配送溫層', '溫層', '物流溫層', '配送方式', '物流方式', 'temp', 'temperature'] },
+        { std: '收件人', type: 'string', aliases: ['收件人', '客戶姓名', '顧客名稱', '買家', 'customer', 'receiver'] }
+      ];
+
+      const CANCEL_KEYWORDS = ['作廢', '退貨', '取消', '已退款', '退款', 'void', 'cancel', 'refund', 'returned'];
+
+      const state = {
+        xlsxAvailable: false,
+        files: [],           // { id, name, size, ext, sheetNames, selectedSheet, sheetsData: { sheetName: [rowObj] } }
+        schemaMap: [],       // { rawHeader, fileCount, stdName, include, inferredType, aliasMatched }
+        mergedRows: [],      // 清洗合併後資料
+        rawTotalRows: 0,
+        filteredStats: { empty: 0, deduped: 0, cancelled: 0 },
+        auditLogs: [],       // { severity, category, source, rowNum, message }
+        groupDims: ['_來源檔案', '配送溫層'],
+        summaryRows: [],
+        summarySort: { key: null, dir: 'asc' },
+        drillFilter: null,   // { keyValues: { dim: val } }
+        nextFileSeq: 1
+      };
+
+      // ============================================================
+      // 2. DOM 工具與 Toast 提示
+      // ============================================================
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(message, type = 'info') {
+        const container = $('toastContainer');
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 3200);
+      }
+
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes) return '模擬資料';
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function formatNum(num, digits = 0) {
+        if (typeof num !== 'number' || Number.isNaN(num)) return '—';
+        return num.toLocaleString('zh-TW', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      }
+
+      // ============================================================
+      // 3. 偵測本機 ./xlsx.full.min.js 狀態
+      // ============================================================
+      function checkXlsxAvailability() {
+        const badge = $('xlsxStatusBadge');
+        const banner = $('xlsxNoticeBanner');
+        if (typeof window.XLSX !== 'undefined' && window.XLSX.read) {
+          state.xlsxAvailable = true;
+          badge.innerHTML = '<span class="badge-dot"></span>已載入本機 XLSX 引擎';
+          banner.classList.add('hidden');
+        } else {
+          state.xlsxAvailable = false;
+          badge.innerHTML = '<span class="badge-dot warn"></span>純 CSV 離線模式（未見 xlsx.full.min.js）';
+          banner.classList.remove('hidden');
+        }
+      }
+
+      // ============================================================
+      // 4. 純原生 CSV 解析器（支援引號、逗號、換行）
+      // ============================================================
+      function parseCSV(text) {
+        const cleanText = text.replace(/^\uFEFF/, '');
+        const rows = [];
+        let row = [];
+        let cell = '';
+        let inQuotes = false;
+        for (let i = 0; i < cleanText.length; i++) {
+          const ch = cleanText[i];
+          const next = cleanText[i + 1];
+          if (inQuotes) {
+            if (ch === '"' && next === '"') {
+              cell += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              cell += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ',') {
+              row.push(cell);
+              cell = '';
+            } else if (ch === '\r' && next === '\n') {
+              row.push(cell);
+              rows.push(row);
+              row = [];
+              cell = '';
+              i++;
+            } else if (ch === '\n' || ch === '\r') {
+              row.push(cell);
+              rows.push(row);
+              row = [];
+              cell = '';
+            } else {
+              cell += ch;
+            }
+          }
+        }
+        if (cell.length > 0 || row.length > 0) {
+          row.push(cell);
+          rows.push(row);
+        }
+        if (rows.length === 0) return [];
+        const headers = rows[0].map((h, idx) => (h && String(h).trim() ? String(h).trim() : `未命名欄_${idx + 1}`));
+        const result = [];
+        for (let r = 1; r < rows.length; r++) {
+          const obj = {};
+          for (let c = 0; c < headers.length; c++) {
+            obj[headers[c]] = rows[r][c] !== undefined ? rows[r][c] : '';
+          }
+          result.push(obj);
+        }
+        return result;
+      }
+
+      // ============================================================
+      // 5. 讀取使用者匯入之檔案
+      // ============================================================
+      async function handleFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+        for (const file of Array.from(fileList)) {
+          const ext = file.name.split('.').pop().toLowerCase();
+          try {
+            if (ext === 'csv') {
+              const buffer = await file.arrayBuffer();
+              let text = new TextDecoder('utf-8').decode(buffer);
+              // 簡單偵測 Big5 亂碼替換字元
+              if (text.includes('\uFFFD')) {
+                try {
+                  text = new TextDecoder('big5').decode(buffer);
+                } catch (_) { /* 保留 UTF-8 */ }
+              }
+              const parsed = parseCSV(text);
+              state.files.push({
+                id: `f_${state.nextFileSeq}`,
+                seq: state.nextFileSeq++,
+                name: file.name,
+                size: file.size,
+                ext: 'CSV',
+                sheetNames: ['CSV'],
+                selectedSheet: 'CSV',
+                sheetsData: { CSV: parsed }
+              });
+              showToast(`已載入 CSV：${file.name}（${parsed.length} 筆）`, 'success');
+            } else if (ext === 'xlsx' || ext === 'xls') {
+              if (!state.xlsxAvailable) {
+                showToast(`無法解析 ${file.name}：請將 xlsx.full.min.js 放置於同目錄後重新整理`, 'error');
+                $('xlsxNoticeBanner').classList.remove('hidden');
+                continue;
+              }
+              const buffer = await file.arrayBuffer();
+              const wb = window.XLSX.read(buffer, { type: 'array', cellDates: true });
+              const sheetsData = {};
+              wb.SheetNames.forEach((sn) => {
+                const ws = wb.Sheets[sn];
+                sheetsData[sn] = window.XLSX.utils.sheet_to_json(ws, { defval: '', raw: true });
+              });
+              state.files.push({
+                id: `f_${state.nextFileSeq}`,
+                seq: state.nextFileSeq++,
+                name: file.name,
+                size: file.size,
+                ext: ext.toUpperCase(),
+                sheetNames: wb.SheetNames,
+                selectedSheet: wb.SheetNames[0] || '',
+                sheetsData
+              });
+              showToast(`已載入 Excel：${file.name}（${wb.SheetNames.length} 個工作表）`, 'success');
+            } else {
+              showToast(`不支援的檔案格式：${file.name}`, 'warn');
+            }
+          } catch (err) {
+            showToast(`解析失敗 ${file.name}：${err.message}`, 'error');
+          }
+        }
+        renderImportedFiles();
+        rebuildSchemaMap();
+      }
+
+      // ============================================================
+      // 6. 內建 3 份範例資料（模擬 1shop / ECPay / 黑貓 7-ELEVEN 冷凍）
+      // ============================================================
+      function loadSampleData() {
+        state.files = [
+          {
+            id: `f_${state.nextFileSeq}`,
+            seq: state.nextFileSeq++,
+            name: '1shop_通路訂單明細_202612.xlsx',
+            size: 0,
+            ext: 'SAMPLE',
+            sheetNames: ['訂單明細', '退貨補單'],
+            selectedSheet: '訂單明細',
+            sheetsData: {
+              '訂單明細': [
+                { '訂單編號': 'OD-20261201-001', '下單日期': '2026/12/01', '品名': '熟成和牛漢堡排 (4入)', '貨號': 'SKU-W01', '數量': '2', '單位': '盒', '實收金額': '1,360', '狀態': '已完成', '溫層': '冷凍', '收件人': '陳小華' },
+                { '訂單編號': 'OD-20261201-002', '下單日期': '2026/12/01', '品名': '北海道干貝生食級', '貨號': 'SKU-S02', '數量': '1', '單位': '盒', '實收金額': '980', '狀態': '已完成', '溫層': '冷凍', '收件人': '林志明' },
+                { '訂單編號': 'OD-20261202-003', '下單日期': '2026-12-02', '品名': '有機冷壓橄欖油', '貨號': 'SKU-O01', '數量': '３', '單位': '瓶', '實收金額': '＄１,６５０', '狀態': '已出貨', '溫層': '常溫', '收件人': '王美玲' },
+                { '訂單編號': 'OD-20261202-004', '下單日期': '2026/12/02', '品名': '熟成和牛漢堡排 (4入)', '貨號': 'SKU-W01', '數量': '1', '單位': '盒', '實收金額': '-680', '狀態': '退貨', '溫層': '冷凍', '收件人': '張大衛' },
+                { '訂單編號': '', '下單日期': '2026/12/03', '品名': '測試樣品未編號', '貨號': 'SKU-T99', '數量': '1', '單位': '份', '實收金額': '0', '狀態': '待確認', '溫層': '冷藏', '收件人': '測試帳號' }
+              ],
+              '退貨補單': [
+                { '訂單編號': 'OD-20261204-009', '下單日期': '2026/12/04', '品名': '北海道干貝生食級', '貨號': 'SKU-S02', '數量': '1', '單位': '盒', '實收金額': '980', '狀態': '補寄完成', '溫層': '冷凍', '收件人': '吳雅婷' }
+              ]
+            }
+          },
+          {
+            id: `f_${state.nextFileSeq}`,
+            seq: state.nextFileSeq++,
+            name: 'ECPay_金流交易對帳_202612.csv',
+            size: 0,
+            ext: 'SAMPLE',
+            sheetNames: ['CSV'],
+            selectedSheet: 'CSV',
+            sheetsData: {
+              'CSV': [
+                { 'OrderNo': 'OD-20261201-001', '交易日期': '2026-12-01', '商品名稱': '熟成和牛漢堡排 (4入)', 'SKU': 'SKU-W01', 'qty': '2', 'unit': '箱', '小計': '1360', '交易狀態': '已付款', '物流溫層': '冷凍', '金流手續費': '27' },
+                { 'OrderNo': 'OD-20261203-005', '交易日期': '2026/12/3', '商品名稱': '手工鮮肉小籠包', 'SKU': 'SKU-D05', 'qty': '4', 'unit': '包', '小計': '1,120', '交易狀態': '已付款', '物流溫層': '冷凍', '金流手續費': '22' },
+                { 'OrderNo': 'OD-20261203-006', '交易日期': '2026/12/03', '商品名稱': '有機冷壓橄欖油', 'SKU': 'SKU-O01', 'qty': '1', 'unit': '瓶', '小計': '550', '交易狀態': '作廢', '物流溫層': '常溫', '金流手續費': '0' },
+                { 'OrderNo': '', '交易日期': '', '商品名稱': '', 'SKU': '', 'qty': '', 'unit': '', '小計': '', '交易狀態': '', '物流溫層': '', '金流手續費': '' }
+              ]
+            }
+          },
+          {
+            id: `f_${state.nextFileSeq}`,
+            seq: state.nextFileSeq++,
+            name: '黑貓與7-11冷凍出貨清單_202612.xlsx',
+            size: 0,
+            ext: 'SAMPLE',
+            sheetNames: ['出貨總表'],
+            selectedSheet: '出貨總表',
+            sheetsData: {
+              '出貨總表': [
+                { '單號': 'OD-20261201-002', '出貨日期': '2026/12/02', '商品': '北海道干貝生食級', '品號': 'SKU-S02', '件數': '1', '單位': '盒', '金額': '980', '配送狀態': '已配達', '配送方式': '黑貓冷凍', '託運單號': '9021883401' },
+                { '單號': 'OD-20261204-007', '出貨日期': '2026/12/04', '商品': '手工鮮肉小籠包', '品號': 'SKU-D05', '件數': '2', '單位': '包', '金額': '560', '配送狀態': '配送中', '配送方式': '7-11冷凍', '託運單號': '711F002931' },
+                { '單號': 'OD-20261205-008', '出貨日期': '2026/12/05', '商品': '熟成和牛漢堡排 (4入)', '品號': 'SKU-W01', '件數': '3', '單位': '盒', '金額': '2040', '配送狀態': '已配達', '配送方式': '冷凍', '託運單號': '9021883992' },
+                { '單號': 'OD-20261205-008', '出貨日期': '2026/12/05', '商品': '熟成和牛漢堡排 (4入)', '品號': 'SKU-W01', '件數': '3', '單位': '盒', '金額': '2040', '配送狀態': '已配達', '配送方式': '冷凍', '託運單號': '9021883992' }
+              ]
+            }
+          }
+        ];
+
+        renderImportedFiles();
+        rebuildSchemaMap();
+        showToast('已載入 3 份範例通路資料（含欄位差異、空列、重複列、退貨與單位衝突情境）', 'success');
+        // 自動執行一次合併以便立即檢視
+        runMergeAndSummarize();
+      }
+
+      // ============================================================
+      // 7. 渲染已匯入檔案清單
+      // ============================================================
+      function getSelectedRowsForFile(fileObj) {
+        if (fileObj.selectedSheet === '__ALL__') {
+          const all = [];
+          fileObj.sheetNames.forEach((sn) => {
+            (fileObj.sheetsData[sn] || []).forEach((r) => all.push({ __sheet: sn, data: r }));
+          });
+          return all;
+        }
+        const rows = fileObj.sheetsData[fileObj.selectedSheet] || [];
+        return rows.map((r) => ({ __sheet: fileObj.selectedSheet, data: r }));
+      }
+
+      function renderImportedFiles() {
+        const section = $('importedFilesSection');
+        const tbody = $('importedFilesBody');
+        if (state.files.length === 0) {
+          section.classList.add('hidden');
+          $('btnRunMerge').disabled = true;
+          return;
+        }
+        section.classList.remove('hidden');
+        $('btnRunMerge').disabled = false;
+
+        tbody.innerHTML = state.files.map((f, idx) => {
+          const selectedRows = getSelectedRowsForFile(f);
+          const colSet = new Set();
+          selectedRows.forEach((item) => Object.keys(item.data || {}).forEach((k) => colSet.add(k)));
+
+          const optionsHtml = f.sheetNames.length > 1
+            ? f.sheetNames.map((sn) => `<option value="${escapeHtml(sn)}" ${f.selectedSheet === sn ? 'selected' : ''}>${escapeHtml(sn)} (${(f.sheetsData[sn] || []).length} 列)</option>`).join('') +
+              `<option value="__ALL__" ${f.selectedSheet === '__ALL__' ? 'selected' : ''}>★ 合併此檔所有工作表 (${f.sheetNames.length} 表)</option>`
+            : `<option value="${escapeHtml(f.sheetNames[0])}">${escapeHtml(f.sheetNames[0])}</option>`;
+
+          return `
+            <tr>
+              <td class="mono">#${f.seq}</td>
+              <td><strong>${escapeHtml(f.name)}</strong></td>
+              <td><span class="badge badge-neutral">${escapeHtml(f.ext)}</span> <span style="color:var(--text-muted);font-size:12px;">${formatBytes(f.size)}</span></td>
+              <td>
+                <select data-file-idx="${idx}" class="sheet-selector" style="max-width: 240px;">
+                  ${optionsHtml}
+                </select>
+              </td>
+              <td class="mono">${selectedRows.length} 列 / ${colSet.size} 欄</td>
+              <td>
+                <button type="button" class="btn btn-sm btn-danger-outline btn-remove-file" data-file-idx="${idx}">移除</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('.sheet-selector').forEach((sel) => {
+          sel.addEventListener('change', (e) => {
+            const idx = Number(e.target.dataset.fileIdx);
+            state.files[idx].selectedSheet = e.target.value;
+            renderImportedFiles();
+            rebuildSchemaMap();
+          });
+        });
+        tbody.querySelectorAll('.btn-remove-file').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            const idx = Number(e.target.dataset.fileIdx);
+            state.files.splice(idx, 1);
+            renderImportedFiles();
+            rebuildSchemaMap();
+          });
+        });
+      }
+
+      // ============================================================
+      // 8. 掃描表頭並自動建立 Schema Mapping
+      // ============================================================
+      function matchAlias(rawHeader) {
+        const norm = String(rawHeader).trim().toLowerCase().replace(/[\s\-_]/g, '');
+        for (const entry of ALIAS_DICT) {
+          for (const a of entry.aliases) {
+            if (norm === a.toLowerCase().replace(/[\s\-_]/g, '')) {
+              return entry;
+            }
+          }
+        }
+        return null;
+      }
+
+      function rebuildSchemaMap() {
+        const headerStats = new Map();
+        state.files.forEach((f) => {
+          const seenInFile = new Set();
+          const rows = getSelectedRowsForFile(f);
+          rows.forEach((item) => {
+            Object.keys(item.data || {}).forEach((k) => {
+              if (!headerStats.has(k)) {
+                headerStats.set(k, { fileCount: 0, sampleValues: [] });
+              }
+              if (!seenInFile.has(k)) {
+                seenInFile.add(k);
+                headerStats.get(k).fileCount++;
+              }
+              const val = item.data[k];
+              if (val !== '' && val !== null && val !== undefined && headerStats.get(k).sampleValues.length < 10) {
+                headerStats.get(k).sampleValues.push(val);
+              }
+            });
+          });
+        });
+
+        const newMap = [];
+        headerStats.forEach((info, rawHeader) => {
+          const alias = matchAlias(rawHeader);
+          const inferredType = alias ? alias.type : inferType(info.sampleValues);
+          newMap.push({
+            rawHeader,
+            fileCount: info.fileCount,
+            stdName: alias ? alias.std : rawHeader,
+            include: true,
+            inferredType,
+            aliasMatched: Boolean(alias)
+          });
+        });
+
+        state.schemaMap = newMap;
+        renderSchemaTable();
+        updatePrimaryKeyDropdown();
+      }
+
+      function inferType(samples) {
+        if (samples.length === 0) return 'string';
+        let numHits = 0;
+        let dateHits = 0;
+        samples.forEach((s) => {
+          if (s instanceof Date && !Number.isNaN(s.getTime())) {
+            dateHits++;
+            return;
+          }
+          const str = normalizeFullWidth(String(s).trim()).replace(/[,$＄NT元\s]/g, '');
+          if (str !== '' && !Number.isNaN(Number(str))) numHits++;
+          if (/^\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}/.test(String(s).trim())) dateHits++;
+        });
+        if (dateHits / samples.length >= 0.6) return 'date';
+        if (numHits / samples.length >= 0.7) return 'number';
+        return 'string';
+      }
+
+      function renderSchemaTable() {
+        const tbody = $('schemaMappingBody');
+        if (state.schemaMap.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty-state">尚未匯入任何檔案，請先拖曳檔案或點擊「一鍵載入範例資料」。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = state.schemaMap.map((m, idx) => `
+          <tr>
+            <td>
+              <input type="checkbox" class="schema-include" data-idx="${idx}" ${m.include ? 'checked' : ''} />
+            </td>
+            <td class="mono">${escapeHtml(m.rawHeader)}</td>
+            <td>${m.fileCount} / ${state.files.length}</td>
+            <td>
+              <input type="text" class="schema-std-input" data-idx="${idx}" value="${escapeHtml(m.stdName)}" style="width: 100%; min-width: 140px;" />
+            </td>
+            <td><span class="badge ${m.inferredType === 'number' ? 'badge-info' : m.inferredType === 'date' ? 'badge-success' : 'badge-neutral'}">${m.inferredType}</span></td>
+            <td>${m.aliasMatched ? '<span class="badge badge-success">自動別名對齊</span>' : '<span class="badge badge-neutral">保留原名</span>'}</td>
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('.schema-include').forEach((cb) => {
+          cb.addEventListener('change', (e) => {
+            state.schemaMap[Number(e.target.dataset.idx)].include = e.target.checked;
+            updatePrimaryKeyDropdown();
+          });
+        });
+        tbody.querySelectorAll('.schema-std-input').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            const idx = Number(e.target.dataset.idx);
+            state.schemaMap[idx].stdName = e.target.value.trim() || state.schemaMap[idx].rawHeader;
+            updatePrimaryKeyDropdown();
+          });
+        });
+      }
+
+      function updatePrimaryKeyDropdown() {
+        const sel = $('primaryKeyField');
+        const fields = Array.from(new Set(state.schemaMap.filter((m) => m.include).map((m) => m.stdName)));
+        sel.innerHTML = fields.length > 0
+          ? fields.map((f) => `<option value="${escapeHtml(f)}" ${f === '訂單編號' ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')
+          : '<option value="">（無可用欄位）</option>';
+      }
+
+      // ============================================================
+      // 9. 資料清洗工具（全半形、日期標準化、數值解析）
+      // ============================================================
+      function normalizeFullWidth(str) {
+        return String(str).replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, ' ');
+      }
+
+      function normalizeDate(val) {
+        if (val instanceof Date && !Number.isNaN(val.getTime())) {
+          const y = val.getFullYear();
+          const m = String(val.getMonth() + 1).padStart(2, '0');
+          const d = String(val.getDate()).padStart(2, '0');
+          return `${y}-${m}-${d}`;
+        }
+        const s = String(val).trim();
+        // 處理 Excel 日期序列號（例如 46330 -> 2026-11-04）
+        const cleanNum = s.replace(/,/g, '');
+        if (/^\d{5}(\.\d+)?$/.test(cleanNum)) {
+          const serial = Number(cleanNum);
+          if (serial > 20000 && serial < 70000) {
+            const utcDays = Math.floor(serial - 25569);
+            const date = new Date(utcDays * 86400 * 1000);
+            const y = date.getUTCFullYear();
+            const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+            const d = String(date.getUTCDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+          }
+        }
+        const m = s.match(/^(\d{4})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})/);
+        if (m) {
+          return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+        }
+        return s;
+      }
+
+      function parseNumeric(val) {
+        if (typeof val === 'number') return val;
+        let s = normalizeFullWidth(String(val || '').trim());
+        s = s.replace(/[,$＄NT元\s]/gi, '');
+        if (s === '') return NaN;
+        const n = Number(s);
+        return Number.isFinite(n) ? n : NaN;
+      }
+
+      // ============================================================
+      // 10. 核心：執行合併、清洗、主鍵比對與異常稽核
+      // ============================================================
+      function runMergeAndSummarize() {
+        if (state.files.length === 0) {
+          showToast('請先匯入檔案', 'warn');
+          return;
+        }
+
+        const mergeMode = $('mergeMode').value;
+        const primaryKey = $('primaryKeyField').value;
+        const conflictStrategy = $('conflictStrategy').value;
+        const missingPolicy = $('missingFieldPolicy').value;
+        const defaultMissing = $('defaultMissingValue').value;
+        const unmappedPolicy = $('unmappedPolicy').value;
+
+        const cleanTrim = $('cleanTrim').checked;
+        const cleanFullWidth = $('cleanFullWidth').checked;
+        const cleanDate = $('cleanDate').checked;
+        const cleanEmptyRows = $('cleanEmptyRows').checked;
+        const dupMode = $('dupMode').value;
+
+        const includedMaps = state.schemaMap.filter((m) => m.include);
+        const stdFields = Array.from(new Set(includedMaps.map((m) => m.stdName)));
+        const rawToStd = {};
+        const typeByStd = {};
+        state.schemaMap.forEach((m) => {
+          if (m.include) {
+            rawToStd[m.rawHeader] = m.stdName;
+            if (!typeByStd[m.stdName]) typeByStd[m.stdName] = m.inferredType;
+          }
+        });
+
+        const auditLogs = [];
+        const allNormalizedRows = [];
+        let rawTotal = 0;
+        let emptyCount = 0;
+        let dedupedCount = 0;
+
+        // 10.1 逐檔讀取與欄位映射
+        state.files.forEach((fileObj) => {
+          const rows = getSelectedRowsForFile(fileObj);
+          const presentStdInFile = new Set();
+          rows.forEach((item) => {
+            Object.keys(item.data || {}).forEach((k) => {
+              if (rawToStd[k]) presentStdInFile.add(rawToStd[k]);
+            });
+          });
+          // 檢查檔案缺漏標準欄位
+          stdFields.forEach((sf) => {
+            if (!presentStdInFile.has(sf)) {
+              auditLogs.push({
+                severity: 'info',
+                category: '缺漏欄位',
+                source: `${fileObj.name} (${fileObj.selectedSheet === '__ALL__' ? '全部表' : fileObj.selectedSheet})`,
+                rowNum: '—',
+                message: `缺少標準欄位「${sf}」，已依設定${missingPolicy === 'empty' ? '補空值' : `補預設值 "${defaultMissing}"`}。`
+              });
+            }
+          });
+
+          rows.forEach((item, idx) => {
+            rawTotal++;
+            const rawRow = item.data || {};
+            const rowNum = idx + 2; // 假設第 1 列為表頭
+
+            // 檢查空列
+            const nonEmptyValues = Object.values(rawRow).filter((v) => String(v === null || v === undefined ? '' : v).trim() !== '');
+            if (nonEmptyValues.length === 0) {
+              if (cleanEmptyRows) {
+                emptyCount++;
+                return;
+              }
+            }
+
+            const stdObj = {
+              _來源檔案: fileObj.name,
+              _工作表: item.__sheet,
+              _匯入序號: fileObj.seq,
+              _原始列號: rowNum,
+              _額外欄位: '',
+              _異常標記: [],
+              _數值快取: {}
+            };
+
+            const extraObj = {};
+            stdFields.forEach((sf) => {
+              stdObj[sf] = missingPolicy === 'default' ? defaultMissing : '';
+            });
+
+            Object.keys(rawRow).forEach((rawKey) => {
+              const rawCell = rawRow[rawKey];
+              let val = rawCell === null || rawCell === undefined ? '' : (rawCell instanceof Date ? rawCell : String(rawCell));
+              if (typeof val === 'string') {
+                if (cleanTrim) val = val.trim();
+                if (cleanFullWidth) val = normalizeFullWidth(val);
+              }
+
+              const targetStd = rawToStd[rawKey];
+              if (targetStd) {
+                const isDateCol = typeByStd[targetStd] === 'date' || /日期|date/i.test(targetStd) || /日期|date/i.test(rawKey);
+                if ((cleanDate && isDateCol && val !== '') || val instanceof Date) {
+                  val = normalizeDate(val);
+                }
+                if (!isDateCol && typeByStd[targetStd] === 'number' && val !== '') {
+                  const num = parseNumeric(val);
+                  if (!Number.isNaN(num)) {
+                    stdObj[targetStd] = num;
+                    stdObj._數值快取[targetStd] = num;
+                  } else {
+                    stdObj[targetStd] = val;
+                    stdObj._異常標記.push(`型別衝突(${targetStd})`);
+                    auditLogs.push({
+                      severity: 'warning',
+                      category: '型別衝突',
+                      source: `${fileObj.name} / ${item.__sheet}`,
+                      rowNum,
+                      message: `欄位「${targetStd}」預期為數值，但內容為「${val}」。`
+                    });
+                  }
+                } else {
+                  stdObj[targetStd] = val;
+                }
+              } else if (unmappedPolicy === 'extra' && val !== '') {
+                extraObj[rawKey] = val;
+              }
+            });
+
+            if (Object.keys(extraObj).length > 0) {
+              stdObj._額外欄位 = JSON.stringify(extraObj);
+            }
+
+            allNormalizedRows.push(stdObj);
+          });
+        });
+
+        // 10.2 重複列偵測（依所有標準欄位簽章）
+        const seenSignatures = new Map();
+        const afterDupRows = [];
+        allNormalizedRows.forEach((r) => {
+          const sig = stdFields.map((sf) => String(r[sf] ?? '')).join('||');
+          if (seenSignatures.has(sig)) {
+            if (dupMode === 'dedupe') {
+              dedupedCount++;
+              auditLogs.push({
+                severity: 'info',
+                category: '重複列已去重',
+                source: `${r._來源檔案} / ${r._工作表}`,
+                rowNum: r._原始列號,
+                message: `與先前匯入列內容完全相同，已自動去除重複。`
+              });
+              return;
+            } else {
+              r._異常標記.push('重複列');
+              auditLogs.push({
+                severity: 'warning',
+                category: '重複列',
+                source: `${r._來源檔案} / ${r._工作表}`,
+                rowNum: r._原始列號,
+                message: `偵測到完全相同的重複資料列（已保留供稽核）。`
+              });
+            }
+          } else {
+            seenSignatures.set(sig, true);
+          }
+          afterDupRows.push(r);
+        });
+
+        // 10.3 合併模式：Append 或 Upsert
+        let finalRows = afterDupRows;
+        if (mergeMode === 'upsert' && primaryKey) {
+          const keyMap = new Map();
+          const flaggedRows = [];
+          afterDupRows.forEach((r) => {
+            const kVal = String(r[primaryKey] ?? '').trim();
+            if (!kVal || kVal === defaultMissing) {
+              r._異常標記.push('缺主鍵');
+              flaggedRows.push(r);
+              return;
+            }
+            if (!keyMap.has(kVal)) {
+              keyMap.set(kVal, r);
+            } else {
+              const existing = keyMap.get(kVal);
+              if (conflictStrategy === 'latest') {
+                keyMap.set(kVal, r);
+                auditLogs.push({
+                  severity: 'info',
+                  category: '主鍵覆蓋',
+                  source: `${r._來源檔案} / ${r._工作表}`,
+                  rowNum: r._原始列號,
+                  message: `主鍵「${kVal}」重複，依策略保留最新匯入列。`
+                });
+              } else if (conflictStrategy === 'sum') {
+                stdFields.forEach((sf) => {
+                  if (typeByStd[sf] === 'number') {
+                    const a = typeof existing[sf] === 'number' ? existing[sf] : parseNumeric(existing[sf]);
+                    const b = typeof r[sf] === 'number' ? r[sf] : parseNumeric(r[sf]);
+                    if (!Number.isNaN(a) || !Number.isNaN(b)) {
+                      existing[sf] = (Number.isNaN(a) ? 0 : a) + (Number.isNaN(b) ? 0 : b);
+                    }
+                  }
+                });
+                existing._異常標記.push('已累加');
+                auditLogs.push({
+                  severity: 'info',
+                  category: '主鍵累加',
+                  source: `${r._來源檔案} / ${r._工作表}`,
+                  rowNum: r._原始列號,
+                  message: `主鍵「${kVal}」重複，已將數值欄位累加。`
+                });
+              } else {
+                existing._異常標記.push('主鍵衝突');
+                r._異常標記.push('主鍵衝突');
+                flaggedRows.push(r);
+                auditLogs.push({
+                  severity: 'warning',
+                  category: '主鍵衝突',
+                  source: `${r._來源檔案} / ${r._工作表}`,
+                  rowNum: r._原始列號,
+                  message: `主鍵「${kVal}」跨列重複，已標記衝突並保留兩筆。`
+                });
+              }
+            }
+          });
+          finalRows = [...keyMap.values(), ...flaggedRows];
+        }
+
+        // 10.4 異常偵測（缺主鍵、負數金額、跨檔單位不一致）
+        const unitBySku = new Map();
+        finalRows.forEach((r) => {
+          if (primaryKey && (!r[primaryKey] || String(r[primaryKey]).trim() === '' || r[primaryKey] === defaultMissing)) {
+            if (!r._異常標記.includes('缺主鍵')) r._異常標記.push('缺主鍵');
+            auditLogs.push({
+              severity: 'danger',
+              category: '缺主鍵',
+              source: `${r._來源檔案} / ${r._工作表}`,
+              rowNum: r._原始列號,
+              message: `主鍵欄位「${primaryKey}」為空值，無法進行唯一識別。`
+            });
+          }
+          // 檢查負數數值
+          stdFields.forEach((sf) => {
+            if (typeByStd[sf] === 'number' && typeof r[sf] === 'number' && r[sf] < 0) {
+              r._異常標記.push(`負數(${sf})`);
+              auditLogs.push({
+                severity: 'danger',
+                category: '負數異常',
+                source: `${r._來源檔案} / ${r._工作表}`,
+                rowNum: r._原始列號,
+                message: `欄位「${sf}」出現負數 (${r[sf]})，請確認是否為退貨或折讓。`
+              });
+            }
+          });
+          // 檢查跨檔單位不一致
+          const sku = r['商品SKU'] || r['商品名稱'];
+          const unit = r['單位'];
+          if (sku && unit && unit !== defaultMissing) {
+            if (unitBySku.has(sku) && unitBySku.get(sku) !== unit) {
+              r._異常標記.push('單位不一致');
+              auditLogs.push({
+                severity: 'warning',
+                category: '單位不一致',
+                source: `${r._來源檔案} / ${r._工作表}`,
+                rowNum: r._原始列號,
+                message: `商品「${sku}」出現不同單位：「${unitBySku.get(sku)}」與「${unit}」。`
+              });
+            } else {
+              unitBySku.set(sku, unit);
+            }
+          }
+        });
+
+        state.mergedRows = finalRows;
+        state.rawTotalRows = rawTotal;
+        state.filteredStats = { empty: emptyCount, deduped: dedupedCount, cancelled: 0 };
+        state.auditLogs = auditLogs;
+        state.stdFields = stdFields;
+        state.typeByStd = typeByStd;
+        state.drillFilter = null;
+        $('drillFilterTag').classList.add('hidden');
+
+        // 啟用匯出按鈕
+        $('btnExportXlsx').disabled = false;
+        $('btnExportCsv').disabled = false;
+        $('btnPrintReport').disabled = false;
+
+        buildSummaryControls();
+        recomputeAndRenderResults();
+        showToast(`合併完成！有效 ${finalRows.length} 筆，偵測 ${auditLogs.length} 項稽核訊息`, 'success');
+      }
+
+      // ============================================================
+      // 11. 建立分組維度與數值指標選單
+      // ============================================================
+      function buildSummaryControls() {
+        const allDims = ['_來源檔案', '_工作表', ...state.stdFields.filter((sf) => state.typeByStd[sf] !== 'number')];
+        // 若預設維度不在本次清單中，重置為前 2 個可用維度
+        state.groupDims = state.groupDims.filter((d) => allDims.includes(d));
+        if (state.groupDims.length === 0 && allDims.length > 0) {
+          state.groupDims = [allDims[0]];
+        }
+        renderGroupDimChips(allDims);
+
+        const numFields = state.stdFields.filter((sf) => state.typeByStd[sf] === 'number');
+        const metricSel = $('metricField');
+        metricSel.innerHTML = numFields.length > 0
+          ? numFields.map((nf) => `<option value="${escapeHtml(nf)}" ${nf === '金額' ? 'selected' : ''}>${escapeHtml(nf)}</option>`).join('')
+          : `<option value="">（無數值欄位）</option>`;
+
+        const uniqueSel = $('uniqueField');
+        uniqueSel.innerHTML = state.stdFields.map((sf) => `<option value="${escapeHtml(sf)}" ${sf === '訂單編號' ? 'selected' : ''}>唯一計數：${escapeHtml(sf)}</option>`).join('');
+      }
+
+      function renderGroupDimChips(allDims) {
+        const wrap = $('groupDimChips');
+        wrap.innerHTML = allDims.map((dim) => {
+          const isSel = state.groupDims.includes(dim);
+          const orderNum = isSel ? `(${state.groupDims.indexOf(dim) + 1}) ` : '';
+          return `<span class="chip ${isSel ? 'selected' : ''}" data-dim="${escapeHtml(dim)}">${orderNum}${escapeHtml(dim.replace(/^_/, ''))}</span>`;
+        }).join('');
+
+        wrap.querySelectorAll('.chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            const dim = chip.dataset.dim;
+            if (state.groupDims.includes(dim)) {
+              state.groupDims = state.groupDims.filter((d) => d !== dim);
+            } else {
+              state.groupDims.push(dim);
+            }
+            renderGroupDimChips(allDims);
+            recomputeAndRenderResults();
+          });
+        });
+      }
+
+      // ============================================================
+      // 12. 確定性彙整計算與表格渲染
+      // ============================================================
+      function isCancelledRow(r) {
+        const statusVal = String(r['狀態'] || '').toLowerCase();
+        return CANCEL_KEYWORDS.some((kw) => statusVal.includes(kw));
+      }
+
+      function recomputeAndRenderResults() {
+        const excludeCancelled = $('excludeCancelled').checked;
+        const metricField = $('metricField').value;
+        const uniqueField = $('uniqueField').value;
+
+        let cancelledCount = 0;
+        const activeRows = state.mergedRows.filter((r) => {
+          if (excludeCancelled && isCancelledRow(r)) {
+            cancelledCount++;
+            return false;
+          }
+          return true;
+        });
+        state.filteredStats.cancelled = cancelledCount;
+
+        // KPI 更新
+        $('kpiRawCount').textContent = formatNum(state.rawTotalRows);
+        $('kpiFileCount').textContent = `${state.files.length} 個檔案`;
+        $('kpiMergedCount').textContent = formatNum(activeRows.length);
+        $('kpiFilteredSub').textContent = `已排除空列 ${state.filteredStats.empty} / 去重 ${state.filteredStats.deduped} / 作廢 ${cancelledCount}`;
+
+        let totalSum = 0;
+        if (metricField) {
+          activeRows.forEach((r) => {
+            const v = typeof r[metricField] === 'number' ? r[metricField] : parseNumeric(r[metricField]);
+            if (!Number.isNaN(v)) totalSum += v;
+          });
+        }
+        $('kpiTotalAmount').textContent = metricField ? formatNum(totalSum, 0) : '—';
+        $('kpiMetricLabel').textContent = `目前指標：${metricField || '無'}（總計）`;
+
+        const anomalyCount = state.auditLogs.filter((l) => l.severity === 'danger' || l.severity === 'warning').length;
+        $('kpiAnomalyCount').textContent = formatNum(anomalyCount);
+        $('kpiAnomalyCount').className = `kpi-value ${anomalyCount > 0 ? 'warning' : ''}`;
+        $('auditCountBadge').textContent = state.auditLogs.length;
+
+        // 分組彙整
+        const dims = state.groupDims.length > 0 ? state.groupDims : ['_來源檔案'];
+        const groups = new Map();
+        activeRows.forEach((r) => {
+          const keyParts = dims.map((d) => String(r[d] ?? '（空值）'));
+          const keyStr = keyParts.join('|||');
+          if (!groups.has(keyStr)) {
+            const dimObj = {};
+            dims.forEach((d, i) => { dimObj[d] = keyParts[i]; });
+            groups.set(keyStr, { dimObj, count: 0, sum: 0, min: Infinity, max: -Infinity, validNumCount: 0, uniqueSet: new Set() });
+          }
+          const g = groups.get(keyStr);
+          g.count++;
+          if (metricField) {
+            const num = typeof r[metricField] === 'number' ? r[metricField] : parseNumeric(r[metricField]);
+            if (!Number.isNaN(num)) {
+              g.sum += num;
+              g.validNumCount++;
+              if (num < g.min) g.min = num;
+              if (num > g.max) g.max = num;
+            }
+          }
+          if (uniqueField && r[uniqueField] !== undefined && r[uniqueField] !== '') {
+            g.uniqueSet.add(String(r[uniqueField]));
+          }
+        });
+
+        state.summaryRows = Array.from(groups.values()).map((g) => ({
+          ...g.dimObj,
+          _筆數: g.count,
+          _加總: g.validNumCount > 0 ? g.sum : 0,
+          _平均: g.validNumCount > 0 ? g.sum / g.validNumCount : 0,
+          _最小: g.validNumCount > 0 ? g.min : 0,
+          _最大: g.validNumCount > 0 ? g.max : 0,
+          _唯一值數: g.uniqueSet.size,
+          _dimObj: g.dimObj
+        }));
+
+        renderSummaryTable(dims, metricField, uniqueField);
+        renderDetailTable(activeRows);
+        renderAuditTable();
+      }
+
+      function renderSummaryTable(dims, metricField, uniqueField) {
+        const thead = $('summaryHead');
+        const tbody = $('summaryBody');
+        const search = $('summarySearch').value.trim().toLowerCase();
+
+        const cols = [
+          ...dims.map((d) => ({ key: d, label: d.replace(/^_/, ''), isNum: false })),
+          { key: '_筆數', label: '筆數', isNum: true },
+          ...(metricField ? [
+            { key: '_加總', label: `加總(${metricField})`, isNum: true },
+            { key: '_平均', label: `平均(${metricField})`, isNum: true },
+            { key: '_最小', label: '最小', isNum: true },
+            { key: '_最大', label: '最大', isNum: true }
+          ] : []),
+          { key: '_唯一值數', label: `唯一數(${uniqueField || '值'})`, isNum: true }
+        ];
+
+        thead.innerHTML = `<tr>${cols.map((c) => {
+          const arrow = state.summarySort.key === c.key ? (state.summarySort.dir === 'asc' ? ' ▲' : ' ▼') : '';
+          return `<th class="sortable ${c.isNum ? 'num' : ''}" data-key="${escapeHtml(c.key)}">${escapeHtml(c.label)}${arrow}</th>`;
+        }).join('')}</tr>`;
+
+        thead.querySelectorAll('th.sortable').forEach((th) => {
+          th.addEventListener('click', () => {
+            const key = th.dataset.key;
+            if (state.summarySort.key === key) {
+              state.summarySort.dir = state.summarySort.dir === 'asc' ? 'desc' : 'asc';
+            } else {
+              state.summarySort.key = key;
+              state.summarySort.dir = 'asc';
+            }
+            renderSummaryTable(dims, metricField, uniqueField);
+          });
+        });
+
+        let rows = [...state.summaryRows];
+        if (search) {
+          rows = rows.filter((r) => dims.some((d) => String(r[d] || '').toLowerCase().includes(search)));
+        }
+        if (state.summarySort.key) {
+          const k = state.summarySort.key;
+          const mult = state.summarySort.dir === 'asc' ? 1 : -1;
+          rows.sort((a, b) => {
+            const va = a[k];
+            const vb = b[k];
+            if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * mult;
+            return String(va).localeCompare(String(vb), 'zh-Hant') * mult;
+          });
+        }
+
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="${cols.length}" class="empty-state">沒有符合篩選條件的彙整資料。</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = rows.map((r, idx) => `
+          <tr class="clickable" data-row-idx="${idx}" title="點擊下鑽查看原始明細列">
+            ${cols.map((c) => {
+              if (!c.isNum) return `<td>${escapeHtml(r[c.key])}</td>`;
+              const digits = c.key === '_平均' ? 1 : 0;
+              return `<td class="num">${formatNum(r[c.key], digits)}</td>`;
+            }).join('')}
+          </tr>
+        `).join('');
+
+        tbody.querySelectorAll('tr.clickable').forEach((tr) => {
+          tr.addEventListener('click', () => {
+            const r = rows[Number(tr.dataset.rowIdx)];
+            state.drillFilter = r._dimObj;
+            $('drillFilterText').textContent = '下鑽：' + Object.entries(r._dimObj).map(([k, v]) => `${k.replace(/^_/, '')}=${v}`).join(' / ');
+            $('drillFilterTag').classList.remove('hidden');
+            switchTab('tabDetail');
+            recomputeAndRenderResults();
+          });
+        });
+      }
+
+      function renderDetailTable(activeRows) {
+        const thead = $('detailHead');
+        const tbody = $('detailBody');
+        const search = $('detailSearch').value.trim().toLowerCase();
+        const onlyAnom = $('onlyAnomalies').checked;
+
+        let rows = activeRows;
+        if (state.drillFilter) {
+          rows = rows.filter((r) => Object.entries(state.drillFilter).every(([k, v]) => String(r[k] ?? '（空值）') === v));
+        }
+        if (onlyAnom) {
+          rows = rows.filter((r) => r._異常標記.length > 0);
+        }
+        if (search) {
+          rows = rows.filter((r) => state.stdFields.some((sf) => String(r[sf] ?? '').toLowerCase().includes(search)) || String(r._來源檔案).toLowerCase().includes(search));
+        }
+
+        $('detailCountBadge').textContent = rows.length;
+        $('detailInfoText').textContent = `顯示 ${rows.length} 筆明細`;
+
+        const cols = ['_來源檔案', '_工作表', '_原始列號', '_異常標記', ...(state.stdFields || []), '_額外欄位'];
+        thead.innerHTML = `<tr>${cols.map((c) => `<th>${escapeHtml(c.replace(/^_/, ''))}</th>`).join('')}</tr>`;
+
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="${cols.length}" class="empty-state">沒有符合條件的明細資料。</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = rows.slice(0, 500).map((r) => {
+          const rowCls = r._異常標記.some((t) => t.includes('負數') || t.includes('缺主鍵'))
+            ? 'row-danger'
+            : r._異常標記.length > 0 ? 'row-warning' : '';
+          return `<tr class="${rowCls}">${cols.map((c) => {
+            if (c === '_異常標記') {
+              return `<td>${r._異常標記.length > 0 ? r._異常標記.map((t) => `<span class="badge ${t.includes('負數') || t.includes('缺主鍵') ? 'badge-danger' : 'badge-warning'}">${escapeHtml(t)}</span>`).join(' ') : '<span class="badge badge-success">正常</span>'}</td>`;
+            }
+            if (c === '_原始列號') return `<td class="mono">${r[c]}</td>`;
+            if (state.typeByStd && state.typeByStd[c] === 'number' && typeof r[c] === 'number') {
+              return `<td class="num">${formatNum(r[c], 0)}</td>`;
+            }
+            return `<td>${escapeHtml(r[c])}</td>`;
+          }).join('')}</tr>`;
+        }).join('');
+      }
+
+      function renderAuditTable() {
+        const tbody = $('auditBody');
+        if (state.auditLogs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="empty-state">🎉 未偵測到任何欄位缺漏或資料異常。</td></tr>';
+          return;
+        }
+        tbody.innerHTML = state.auditLogs.map((l) => {
+          const badgeCls = l.severity === 'danger' ? 'badge-danger' : l.severity === 'warning' ? 'badge-warning' : 'badge-info';
+          const label = l.severity === 'danger' ? '嚴重異常' : l.severity === 'warning' ? '警告' : '稽核資訊';
+          return `
+            <tr>
+              <td><span class="badge ${badgeCls}">${label}</span></td>
+              <td><strong>${escapeHtml(l.category)}</strong></td>
+              <td>${escapeHtml(l.source)}</td>
+              <td class="mono">${escapeHtml(l.rowNum)}</td>
+              <td>${escapeHtml(l.message)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // ============================================================
+      // 13. 匯出功能（CSV UTF-8 BOM / XLSX / JSON 設定檔）
+      // ============================================================
+      function downloadBlob(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportCsv() {
+        if (state.mergedRows.length === 0) return;
+        const headers = ['來源檔案', '工作表', '匯入序號', '原始列號', '異常標記', ...state.stdFields, '額外欄位'];
+        const csvLines = [headers.map((h) => `"${String(h).replace(/"/g, '""')}"`).join(',')];
+        state.mergedRows.forEach((r) => {
+          const vals = [
+            r._來源檔案, r._工作表, r._匯入序號, r._原始列號, r._異常標記.join('; '),
+            ...state.stdFields.map((sf) => r[sf] ?? ''),
+            r._額外欄位 || ''
+          ];
+          csvLines.push(vals.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','));
+        });
+        downloadBlob('\uFEFF' + csvLines.join('\r\n'), `合併明細_${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8;');
+        showToast('已匯出 UTF-8 BOM CSV 檔案', 'success');
+      }
+
+      function exportXlsx() {
+        if (!state.xlsxAvailable) {
+          showToast('未偵測到本機 ./xlsx.full.min.js，已自動改為提醒您使用 CSV 匯出', 'warn');
+          $('xlsxNoticeBanner').classList.remove('hidden');
+          return;
+        }
+        const wb = window.XLSX.utils.book_new();
+        const summaryExport = state.summaryRows.map((r) => {
+          const obj = {};
+          Object.keys(r).forEach((k) => {
+            if (k !== '_dimObj') obj[k.replace(/^_/, '')] = r[k];
+          });
+          return obj;
+        });
+        const detailExport = state.mergedRows.map((r) => {
+          const obj = { '來源檔案': r._來源檔案, '工作表': r._工作表, '匯入序號': r._匯入序號, '原始列號': r._原始列號, '異常標記': r._異常標記.join('; ') };
+          state.stdFields.forEach((sf) => { obj[sf] = r[sf] ?? ''; });
+          if (r._額外欄位) obj['額外欄位'] = r._額外欄位;
+          return obj;
+        });
+        const auditExport = state.auditLogs.map((l) => ({
+          '嚴重程度': l.severity, '類別': l.category, '來源': l.source, '原始列號': l.rowNum, '說明': l.message
+        }));
+
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(summaryExport), '彙整總表');
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(detailExport), '合併明細');
+        window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(auditExport), '稽核紀錄');
+        window.XLSX.writeFile(wb, `合併與彙整稽核報告_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        showToast('已匯出含 3 個工作表的 .xlsx 報表', 'success');
+      }
+
+      function exportConfigJson() {
+        const cfg = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          mergeMode: $('mergeMode').value,
+          primaryKeyField: $('primaryKeyField').value,
+          conflictStrategy: $('conflictStrategy').value,
+          missingFieldPolicy: $('missingFieldPolicy').value,
+          defaultMissingValue: $('defaultMissingValue').value,
+          unmappedPolicy: $('unmappedPolicy').value,
+          schemaMap: state.schemaMap
+        };
+        downloadBlob(JSON.stringify(cfg, null, 2), `欄位映射設定_${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+        showToast('已匯出欄位映射設定 JSON', 'success');
+      }
+
+      // ============================================================
+      // 14. 分頁切換與事件綁定
+      // ============================================================
+      function switchTab(tabId) {
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.tab === tabId);
+        });
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('active', panel.id === tabId);
+        });
+      }
+
+      function initEvents() {
+        const dropzone = $('dropzone');
+        const fileInput = $('fileInput');
+
+        dropzone.addEventListener('click', () => fileInput.click());
+        dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') fileInput.click(); });
+        dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('dragover');
+          handleFiles(e.dataTransfer.files);
+        });
+        fileInput.addEventListener('change', (e) => {
+          handleFiles(e.target.files);
+          e.target.value = '';
+        });
+
+        $('btnLoadSample').addEventListener('click', loadSampleData);
+        $('btnClearAll').addEventListener('click', () => {
+          state.files = [];
+          state.schemaMap = [];
+          state.mergedRows = [];
+          state.auditLogs = [];
+          state.summaryRows = [];
+          state.rawTotalRows = 0;
+          renderImportedFiles();
+          renderSchemaTable();
+          $('btnExportXlsx').disabled = true;
+          $('btnExportCsv').disabled = true;
+          $('btnPrintReport').disabled = true;
+          $('summaryBody').innerHTML = '<tr><td class="empty-state">已清空所有資料。</td></tr>';
+          $('detailBody').innerHTML = '<tr><td class="empty-state">尚無合併明細資料。</td></tr>';
+          $('auditBody').innerHTML = '<tr><td colspan="5" class="empty-state">尚無稽核紀錄。</td></tr>';
+          $('kpiRawCount').textContent = '0';
+          $('kpiMergedCount').textContent = '0';
+          $('kpiTotalAmount').textContent = '$0';
+          $('kpiAnomalyCount').textContent = '0';
+          showToast('已清空所有匯入檔案與結果', 'info');
+        });
+
+        $('mergeMode').addEventListener('change', (e) => {
+          $('upsertOptions').classList.toggle('hidden', e.target.value !== 'upsert');
+        });
+
+        $('btnAutoMap').addEventListener('click', () => {
+          rebuildSchemaMap();
+          showToast('已重新執行自動別名映射', 'success');
+        });
+
+        $('btnRunMerge').addEventListener('click', runMergeAndSummarize);
+        $('btnExportCsv').addEventListener('click', exportCsv);
+        $('btnExportXlsx').addEventListener('click', exportXlsx);
+        $('btnPrintReport').addEventListener('click', () => window.print());
+        $('btnExportConfig').addEventListener('click', exportConfigJson);
+
+        $('btnImportConfig').addEventListener('click', () => $('configFileInput').click());
+        $('configFileInput').addEventListener('change', async (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          try {
+            const cfg = JSON.parse(await f.text());
+            if (cfg.mergeMode) $('mergeMode').value = cfg.mergeMode;
+            $('upsertOptions').classList.toggle('hidden', $('mergeMode').value !== 'upsert');
+            if (cfg.conflictStrategy) $('conflictStrategy').value = cfg.conflictStrategy;
+            if (cfg.missingFieldPolicy) $('missingFieldPolicy').value = cfg.missingFieldPolicy;
+            if (cfg.defaultMissingValue !== undefined) $('defaultMissingValue').value = cfg.defaultMissingValue;
+            if (cfg.unmappedPolicy) $('unmappedPolicy').value = cfg.unmappedPolicy;
+            if (Array.isArray(cfg.schemaMap)) {
+              state.schemaMap = cfg.schemaMap;
+              renderSchemaTable();
+              updatePrimaryKeyDropdown();
+            }
+            showToast('已載入映射設定 JSON', 'success');
+          } catch (err) {
+            showToast(`設定檔格式錯誤：${err.message}`, 'error');
+          }
+          e.target.value = '';
+        });
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        $('metricField').addEventListener('change', recomputeAndRenderResults);
+        $('uniqueField').addEventListener('change', recomputeAndRenderResults);
+        $('excludeCancelled').addEventListener('change', recomputeAndRenderResults);
+        $('onlyAnomalies').addEventListener('change', recomputeAndRenderResults);
+        $('summarySearch').addEventListener('input', recomputeAndRenderResults);
+        $('detailSearch').addEventListener('input', recomputeAndRenderResults);
+        $('btnClearDrill').addEventListener('click', () => {
+          state.drillFilter = null;
+          $('drillFilterTag').classList.add('hidden');
+          recomputeAndRenderResults();
+        });
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        checkXlsxAvailability();
+        initEvents();
+      });
+    })();
+  </script>
+</body>
+</html>

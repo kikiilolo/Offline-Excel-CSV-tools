@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>離線版 Excel / CSV 自動比對工具（零外傳資安架構）</title>
+  <!-- 
+    ============================================================
+    【離線使用說明】
+    1. 本工具為 100% 本地端（Local-First）執行，嚴禁任何聯網請求。
+    2. 若需直接讀取或匯出 .xlsx / .xls 檔案：
+       請將下載好的 `xlsx.full.min.js`（SheetJS）與本 HTML 檔案放在同一個資料夾內。
+    3. 若無 `xlsx.full.min.js`，您仍可直接拖入 `.csv` 檔案進行純原生零依賴比對與匯出。
+    ============================================================
+  -->
+  <script src="xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-page: #f3f5f9;
+      --bg-card: #ffffff;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --border-color: #cbd5e1;
+      --primary: #0f172a;
+      --primary-hover: #334155;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --added-bg: #dcfce7;
+      --added-text: #166534;
+      --added-border: #86efac;
+      --deleted-bg: #fee2e2;
+      --deleted-text: #991b1b;
+      --deleted-border: #fca5a5;
+      --modified-bg: #fef9c3;
+      --modified-text: #854d0e;
+      --modified-border: #fde047;
+      --unchanged-bg: #f1f5f9;
+      --unchanged-text: #475569;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #ffffff;
+      padding: 24px 28px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      margin-bottom: 6px;
+    }
+
+    .header p {
+      font-size: 0.92rem;
+      color: #cbd5e1;
+    }
+
+    .status-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f8fafc;
+    }
+
+    .badge.ok {
+      background: rgba(22, 163, 74, 0.25);
+      border-color: rgba(134, 239, 172, 0.5);
+      color: #bbf7d0;
+    }
+
+    .badge.warn {
+      background: rgba(217, 119, 6, 0.28);
+      border-color: rgba(253, 224, 71, 0.5);
+      color: #fef08a;
+    }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      border: 1px solid #e2e8f0;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Upload Grid */
+    .upload-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 768px) {
+      .upload-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .drop-zone {
+      border: 2px dashed var(--border-color);
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      text-align: center;
+      background-color: #f8fafc;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: var(--accent);
+      background-color: #eff6ff;
+    }
+
+    .drop-zone.loaded {
+      border-style: solid;
+      border-color: #16a34a;
+      background-color: #f0fdf4;
+    }
+
+    .drop-zone input[type="file"] {
+      display: none;
+    }
+
+    .drop-label {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+
+    .drop-hint {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .file-meta {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #ffffff;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      color: #166534;
+      text-align: left;
+      word-break: break-all;
+    }
+
+    /* Config Section */
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--primary);
+    }
+
+    .form-group select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      background-color: #ffffff;
+      color: var(--text-main);
+    }
+
+    .key-selector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+
+    .key-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      font-size: 0.86rem;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+
+    .key-chip:hover {
+      border-color: var(--accent);
+    }
+
+    .key-chip input:checked + span {
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .options-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .checkbox-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.05s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+
+    .btn-outline {
+      background-color: #ffffff;
+      color: var(--primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background-color: #f1f5f9;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .kpi-card {
+      background: #ffffff;
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      border: 1px solid #e2e8f0;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .kpi-card.active {
+      border-width: 2px;
+      border-color: var(--primary);
+    }
+
+    .kpi-card.added { border-left: 5px solid #16a34a; }
+    .kpi-card.deleted { border-left: 5px solid #dc2626; }
+    .kpi-card.modified { border-left: 5px solid #ca8a04; }
+    .kpi-card.unchanged { border-left: 5px solid #64748b; }
+
+    .kpi-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .kpi-value {
+      font-size: 1.9rem;
+      font-weight: 800;
+      margin-top: 4px;
+      color: var(--primary);
+    }
+
+    /* Toolbar */
+    .result-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-input {
+      padding: 8px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      min-width: 220px;
+    }
+
+    .export-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Table */
+    .table-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      max-height: 600px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      text-align: left;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background-color: #f1f5f9;
+      color: var(--primary);
+      font-weight: 700;
+      padding: 11px 12px;
+      border-bottom: 2px solid #cbd5e1;
+      white-space: nowrap;
+      z-index: 2;
+    }
+
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+      max-width: 320px;
+      word-break: break-word;
+    }
+
+    tr.status-added { background-color: #f0fdf4; }
+    tr.status-deleted { background-color: #fef2f2; }
+    tr.status-modified { background-color: #ffffff; }
+    tr.status-unchanged { background-color: #f8fafc; color: #64748b; }
+
+    td.cell-changed {
+      background-color: var(--modified-bg) !important;
+      color: var(--modified-text);
+      font-weight: 600;
+      border-left: 3px solid var(--modified-border);
+    }
+
+    .old-val {
+      text-decoration: line-through;
+      color: #991b1b;
+      opacity: 0.85;
+    }
+
+    .arrow {
+      margin: 0 4px;
+      color: #64748b;
+      font-weight: 700;
+    }
+
+    .new-val {
+      color: #166534;
+      font-weight: 700;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pill-added { background: var(--added-bg); color: var(--added-text); border: 1px solid var(--added-border); }
+    .pill-deleted { background: var(--deleted-bg); color: var(--deleted-text); border: 1px solid var(--deleted-border); }
+    .pill-modified { background: var(--modified-bg); color: var(--modified-text); border: 1px solid var(--modified-border); }
+    .pill-unchanged { background: var(--unchanged-bg); color: var(--unchanged-text); border: 1px solid #cbd5e1; }
+
+    /* Message Box (Alert replacement) */
+    .message-box {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    .message-box.error {
+      display: block;
+      background-color: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+
+    .message-box.info {
+      display: block;
+      background-color: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #93c5fd;
+    }
+
+    /* Footer */
+    .footer-note {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      font-size: 0.85rem;
+      color: #475569;
+      margin-top: 20px;
+    }
+
+    .footer-note strong {
+      color: var(--primary);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 頁首 -->
+    <header class="header">
+      <div>
+        <h1>Excel / CSV 離線自動比對工具</h1>
+        <p>100% 瀏覽器本地端運算｜資料零上傳、零外傳｜支援 UTF-8 與 Big5 自動辨識</p>
+      </div>
+      <div class="status-badges">
+        <span class="badge ok">🔒 本地離線模式（無外部連線）</span>
+        <span id="sheetjs-status" class="badge warn">檢查 Excel 套件中...</span>
+      </div>
+    </header>
+
+    <!-- 提示訊息區 -->
+    <div id="message-box" class="message-box"></div>
+
+    <!-- 步驟 1：雙檔案拖曳上傳區 -->
+    <section class="card">
+      <div class="card-title">1. 上傳要比對的兩份檔案</div>
+      <div class="upload-grid">
+        <div id="drop-a" class="drop-zone" onclick="document.getElementById('file-a').click()">
+          <input type="file" id="file-a" accept=".csv,.xlsx,.xls" />
+          <div class="drop-label">📄 舊版／基準檔案（表 A）</div>
+          <div class="drop-hint">點擊選擇或將檔案拖曳至此<br />支援 .csv（含 Big5 / UTF-8）、.xlsx、.xls</div>
+          <div id="meta-a" class="file-meta hidden"></div>
+        </div>
+
+        <div id="drop-b" class="drop-zone" onclick="document.getElementById('file-b').click()">
+          <input type="file" id="file-b" accept=".csv,.xlsx,.xls" />
+          <div class="drop-label">📄 新版／待比對檔案（表 B）</div>
+          <div class="drop-hint">點擊選擇或將檔案拖曳至此<br />支援 .csv（含 Big5 / UTF-8）、.xlsx、.xls</div>
+          <div id="meta-b" class="file-meta hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 步驟 2：動態欄位設定 -->
+    <section id="config-section" class="card hidden">
+      <div class="card-title">2. 設定工作表與比對主鍵（Unique Key）</div>
+      <div class="config-grid">
+        <div class="form-group">
+          <label for="sheet-a">表 A 工作表（Sheet）</label>
+          <select id="sheet-a"></select>
+        </div>
+        <div class="form-group">
+          <label for="sheet-b">表 B 工作表（Sheet）</label>
+          <select id="sheet-b"></select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>請勾選主鍵欄位（例如：訂單編號、品號、統編；支援單選或多欄位組合）</label>
+        <div id="key-selector" class="key-selector"></div>
+      </div>
+
+      <div class="options-bar">
+        <div class="checkbox-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="opt-trim" checked />
+            忽略前後與多餘空白差異
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="opt-case" />
+            忽略英文字母大小寫
+          </label>
+        </div>
+        <button id="btn-compare" class="btn btn-primary" type="button">🔍 開始自動比對</button>
+      </div>
+    </section>
+
+    <!-- 步驟 3：比對結果 -->
+    <section id="result-section" class="hidden">
+      <div class="kpi-grid">
+        <div class="kpi-card added" data-filter="added" onclick="setQuickFilter('added')">
+          <div class="kpi-label">🟢 新增（表 B 有、表 A 無）</div>
+          <div id="kpi-added" class="kpi-value">0</div>
+        </div>
+        <div class="kpi-card deleted" data-filter="deleted" onclick="setQuickFilter('deleted')">
+          <div class="kpi-label">🔴 刪除（表 A 有、表 B 無）</div>
+          <div id="kpi-deleted" class="kpi-value">0</div>
+        </div>
+        <div class="kpi-card modified" data-filter="modified" onclick="setQuickFilter('modified')">
+          <div class="kpi-label">🟡 異動（欄位內容不同）</div>
+          <div id="kpi-modified" class="kpi-value">0</div>
+        </div>
+        <div class="kpi-card unchanged" data-filter="unchanged" onclick="setQuickFilter('unchanged')">
+          <div class="kpi-label">⚪ 完全相同（預設隱藏）</div>
+          <div id="kpi-unchanged" class="kpi-value">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="result-toolbar">
+          <div class="filter-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="show-unchanged" />
+              顯示完全相同的資料列
+            </label>
+            <input type="text" id="search-input" class="search-input" placeholder="搜尋主鍵或欄位內容..." />
+            <button id="btn-reset-filter" class="btn btn-outline" type="button">顯示全部差異</button>
+          </div>
+          <div class="export-group">
+            <button id="btn-export-csv" class="btn btn-secondary" type="button">⬇️ 下載差異報告 (.csv)</button>
+            <button id="btn-export-xlsx" class="btn btn-primary" type="button">⬇️ 下載高亮報告 (.xlsx)</button>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table id="diff-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 離線說明頁尾 -->
+    <footer class="footer-note">
+      <strong>離線環境與 SheetJS 提示：</strong>
+      將下載好的 <code>xlsx.full.min.js</code> 與本 HTML 放在同一資料夾，即可斷網離線使用；若無該檔案，亦可直接拖入 <code>.csv</code> 檔案進行純原生零依賴比對。
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // 偵測本機是否有載入 SheetJS (xlsx.full.min.js)
+      const hasSheetJS = typeof window.XLSX !== "undefined";
+
+      // 應用程式狀態
+      const state = {
+        fileA: null, // { name, sheets: { sheetName: [ [row...] ] } }
+        fileB: null,
+        results: [], // 比對結果陣列
+        headers: [], // 聯集欄位標題
+        keyCols: [], // 選中的主鍵欄位名稱陣列
+        activeFilter: "all" // all | added | deleted | modified | unchanged
+      };
+
+      // DOM 元素參照
+      const el = {
+        sheetjsStatus: document.getElementById("sheetjs-status"),
+        messageBox: document.getElementById("message-box"),
+        dropA: document.getElementById("drop-a"),
+        dropB: document.getElementById("drop-b"),
+        fileA: document.getElementById("file-a"),
+        fileB: document.getElementById("file-b"),
+        metaA: document.getElementById("meta-a"),
+        metaB: document.getElementById("meta-b"),
+        configSection: document.getElementById("config-section"),
+        sheetA: document.getElementById("sheet-a"),
+        sheetB: document.getElementById("sheet-b"),
+        keySelector: document.getElementById("key-selector"),
+        optTrim: document.getElementById("opt-trim"),
+        optCase: document.getElementById("opt-case"),
+        btnCompare: document.getElementById("btn-compare"),
+        resultSection: document.getElementById("result-section"),
+        kpiAdded: document.getElementById("kpi-added"),
+        kpiDeleted: document.getElementById("kpi-deleted"),
+        kpiModified: document.getElementById("kpi-modified"),
+        kpiUnchanged: document.getElementById("kpi-unchanged"),
+        showUnchanged: document.getElementById("show-unchanged"),
+        searchInput: document.getElementById("search-input"),
+        btnResetFilter: document.getElementById("btn-reset-filter"),
+        btnExportCsv: document.getElementById("btn-export-csv"),
+        btnExportXlsx: document.getElementById("btn-export-xlsx"),
+        diffTable: document.getElementById("diff-table")
+      };
+
+      // 初始化狀態徽章
+      function initStatus() {
+        if (hasSheetJS) {
+          el.sheetjsStatus.textContent = "✅ SheetJS 已就緒（支援 .xlsx / .xls / .csv）";
+          el.sheetjsStatus.className = "badge ok";
+          el.btnExportXlsx.disabled = false;
+        } else {
+          el.sheetjsStatus.textContent = "⚠️ 純原生模式（僅支援 .csv；放上 xlsx.full.min.js 可開啟 .xlsx）";
+          el.sheetjsStatus.className = "badge warn";
+          el.btnExportXlsx.disabled = true;
+          el.btnExportXlsx.title = "請將 xlsx.full.min.js 放入與本 HTML 相同的資料夾以啟用 .xlsx 匯出";
+        }
+      }
+
+      // 顯示提示訊息（取代 alert）
+      function showMessage(msg, type = "info") {
+        el.messageBox.textContent = msg;
+        el.messageBox.className = "message-box " + type;
+        if (!msg) el.messageBox.style.display = "none";
+      }
+
+      function clearMessage() {
+        el.messageBox.className = "message-box";
+        el.messageBox.textContent = "";
+      }
+
+      // 綁定拖曳與選擇事件
+      function bindDropZone(dropEl, inputEl, side) {
+        ["dragenter", "dragover"].forEach((evt) => {
+          dropEl.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropEl.classList.add("dragover");
+          });
+        });
+
+        ["dragleave", "drop"].forEach((evt) => {
+          dropEl.addEventListener(evt, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropEl.classList.remove("dragover");
+          });
+        });
+
+        dropEl.addEventListener("drop", (e) => {
+          const files = e.dataTransfer.files;
+          if (files && files.length > 0) {
+            handleFileUpload(files[0], side);
+          }
+        });
+
+        inputEl.addEventListener("change", (e) => {
+          if (e.target.files && e.target.files.length > 0) {
+            handleFileUpload(e.target.files[0], side);
+          }
+        });
+      }
+
+      // 處理檔案讀取（100% 本地端 FileReader）
+      function handleFileUpload(file, side) {
+        clearMessage();
+        const ext = file.name.split(".").pop().toLowerCase();
+
+        if (ext === "csv") {
+          readCsvFile(file, side);
+        } else if (ext === "xlsx" || ext === "xls") {
+          if (!hasSheetJS) {
+            showMessage(
+              "偵測到您上傳了 Excel 檔案，但目前同資料夾未找到 xlsx.full.min.js。請將 Excel 另存為 .csv 後上傳，或放入 xlsx.full.min.js 後重新整理。",
+              "error"
+            );
+            return;
+          }
+          readExcelFile(file, side);
+        } else {
+          showMessage("不支援的檔案格式，請上傳 .csv、.xlsx 或 .xls 檔案。", "error");
+        }
+      }
+
+      // 讀取 CSV（自動辨識 UTF-8 與 Big5）
+      function readCsvFile(file, side) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const buffer = e.target.result;
+            const bytes = new Uint8Array(buffer);
+            let text = "";
+            let encoding = "UTF-8";
+
+            // 檢查 UTF-8 BOM
+            if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+              text = new TextDecoder("utf-8").decode(bytes.subarray(3));
+            } else {
+              // 嘗試以 fatal UTF-8 解碼，若失敗則自動切換為 Big5
+              try {
+                text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+              } catch (_) {
+                encoding = "Big5";
+                text = new TextDecoder("big5").decode(bytes);
+              }
+            }
+
+            const rows = parseCsvText(text);
+            const parsed = {
+              name: file.name,
+              encoding: encoding,
+              sheets: { CSV資料: rows }
+            };
+            applyParsedFile(parsed, side);
+          } catch (err) {
+            showMessage("讀取 CSV 失敗：" + err.message, "error");
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      // 原生零依賴 CSV 解析器（支援雙引號與換行）
+      function parseCsvText(text) {
+        const rows = [];
+        let row = [];
+        let field = "";
+        let inQuotes = false;
+
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          const next = text[i + 1];
+
+          if (inQuotes) {
+            if (ch === '"' && next === '"') {
+              field += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              field += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ",") {
+              row.push(field);
+              field = "";
+            } else if (ch === "\r" && next === "\n") {
+              row.push(field);
+              rows.push(row);
+              row = [];
+              field = "";
+              i++;
+            } else if (ch === "\n" || ch === "\r") {
+              row.push(field);
+              rows.push(row);
+              row = [];
+              field = "";
+            } else {
+              field += ch;
+            }
+          }
+        }
+        if (field.length > 0 || row.length > 0) {
+          row.push(field);
+          rows.push(row);
+        }
+        // 移除完全空白的尾列
+        return rows.filter((r) => r.some((cell) => String(cell).trim() !== ""));
+      }
+
+      // 透過 SheetJS 讀取 Excel 檔案
+      function readExcelFile(file, side) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = window.XLSX.read(data, { type: "array" });
+            const sheets = {};
+            workbook.SheetNames.forEach((name) => {
+              const ws = workbook.Sheets[name];
+              const rows = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+              sheets[name] = rows.filter((r) => r.some((cell) => String(cell).trim() !== ""));
+            });
+            applyParsedFile({ name: file.name, encoding: "Excel", sheets }, side);
+          } catch (err) {
+            showMessage("解析 Excel 失敗：" + err.message, "error");
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      // 套用已讀取的檔案並更新 UI
+      function applyParsedFile(parsed, side) {
+        if (side === "A") {
+          state.fileA = parsed;
+          el.dropA.classList.add("loaded");
+          el.metaA.classList.remove("hidden");
+          el.metaA.textContent = `已載入：${parsed.name}（編碼：${parsed.encoding}｜工作表：${Object.keys(parsed.sheets).length} 個）`;
+          populateSheetSelect(el.sheetA, Object.keys(parsed.sheets));
+        } else {
+          state.fileB = parsed;
+          el.dropB.classList.add("loaded");
+          el.metaB.classList.remove("hidden");
+          el.metaB.textContent = `已載入：${parsed.name}（編碼：${parsed.encoding}｜工作表：${Object.keys(parsed.sheets).length} 個）`;
+          populateSheetSelect(el.sheetB, Object.keys(parsed.sheets));
+        }
+
+        if (state.fileA && state.fileB) {
+          el.configSection.classList.remove("hidden");
+          updateKeyCheckboxes();
+        }
+      }
+
+      function populateSheetSelect(selectEl, sheetNames) {
+        selectEl.innerHTML = "";
+        sheetNames.forEach((name) => {
+          const opt = document.createElement("option");
+          opt.value = name;
+          opt.textContent = name;
+          selectEl.appendChild(opt);
+        });
+      }
+
+      // 取得目前選擇工作表的標題列與資料物件陣列
+      function getSheetData(fileObj, sheetName) {
+        const rows = fileObj.sheets[sheetName] || [];
+        if (rows.length === 0) return { headers: [], records: [] };
+        const headers = rows[0].map((h, i) => String(h).trim() || `欄位_${i + 1}`);
+        const records = [];
+        for (let i = 1; i < rows.length; i++) {
+          const obj = {};
+          headers.forEach((h, idx) => {
+            obj[h] = rows[i][idx] !== undefined && rows[i][idx] !== null ? String(rows[i][idx]) : "";
+          });
+          records.push(obj);
+        }
+        return { headers, records };
+      }
+
+      // 動態產生主鍵勾選區
+      function updateKeyCheckboxes() {
+        const dataA = getSheetData(state.fileA, el.sheetA.value);
+        const dataB = getSheetData(state.fileB, el.sheetB.value);
+        const allHeaders = Array.from(new Set([...dataA.headers, ...dataB.headers]));
+
+        el.keySelector.innerHTML = "";
+        if (allHeaders.length === 0) {
+          el.keySelector.textContent = "目前工作表無可用欄位標題";
+          return;
+        }
+
+        allHeaders.forEach((col, index) => {
+          const label = document.createElement("label");
+          label.className = "key-chip";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.value = col;
+          if (index === 0) cb.checked = true; // 預設勾選第一欄
+          const span = document.createElement("span");
+          span.textContent = col;
+          label.appendChild(cb);
+          label.appendChild(span);
+          el.keySelector.appendChild(label);
+        });
+      }
+
+      // 正規化文字用於比對
+      function normalizeVal(val, trimOpt, caseOpt) {
+        let s = String(val ?? "");
+        if (trimOpt) {
+          s = s.trim().replace(/\s+/g, " ");
+        }
+        if (caseOpt) {
+          s = s.toLowerCase();
+        }
+        return s;
+      }
+
+      // 執行核心比對邏輯
+      function runCompare() {
+        clearMessage();
+        const checkedBoxes = Array.from(el.keySelector.querySelectorAll("input:checked"));
+        if (checkedBoxes.length === 0) {
+          showMessage("請至少勾選一個「主鍵欄位（Unique Key）」再進行比對。", "error");
+          return;
+        }
+
+        const keyCols = checkedBoxes.map((cb) => cb.value);
+        const trimOpt = el.optTrim.checked;
+        const caseOpt = el.optCase.checked;
+
+        const dataA = getSheetData(state.fileA, el.sheetA.value);
+        const dataB = getSheetData(state.fileB, el.sheetB.value);
+        const allHeaders = Array.from(new Set([...dataA.headers, ...dataB.headers]));
+
+        const mapA = new Map();
+        const mapB = new Map();
+
+        const buildKey = (row) => keyCols.map((k) => normalizeVal(row[k], trimOpt, caseOpt)).join(" || ");
+
+        dataA.records.forEach((r) => {
+          const key = buildKey(r);
+          if (!mapA.has(key)) mapA.set(key, r);
+        });
+
+        dataB.records.forEach((r) => {
+          const key = buildKey(r);
+          if (!mapB.has(key)) mapB.set(key, r);
+        });
+
+        const results = [];
+        const allKeys = Array.from(new Set([...mapA.keys(), ...mapB.keys()]));
+
+        let countAdded = 0;
+        let countDeleted = 0;
+        let countModified = 0;
+        let countUnchanged = 0;
+
+        allKeys.forEach((key) => {
+          const rowA = mapA.get(key);
+          const rowB = mapB.get(key);
+          const keyDisplay = keyCols.map((k) => (rowB ? rowB[k] : rowA[k])).join(" | ");
+
+          if (!rowA && rowB) {
+            countAdded++;
+            results.push({ status: "added", keyDisplay, rowA: {}, rowB, changedCols: [] });
+          } else if (rowA && !rowB) {
+            countDeleted++;
+            results.push({ status: "deleted", keyDisplay, rowA, rowB: {}, changedCols: [] });
+          } else {
+            const changedCols = [];
+            allHeaders.forEach((col) => {
+              const vA = normalizeVal(rowA[col], trimOpt, caseOpt);
+              const vB = normalizeVal(rowB[col], trimOpt, caseOpt);
+              if (vA !== vB) {
+                changedCols.push(col);
+              }
+            });
+
+            if (changedCols.length > 0) {
+              countModified++;
+              results.push({ status: "modified", keyDisplay, rowA, rowB, changedCols });
+            } else {
+              countUnchanged++;
+              results.push({ status: "unchanged", keyDisplay, rowA, rowB, changedCols: [] });
+            }
+          }
+        });
+
+        state.results = results;
+        state.headers = allHeaders;
+        state.keyCols = keyCols;
+        state.activeFilter = "all";
+
+        el.kpiAdded.textContent = countAdded;
+        el.kpiDeleted.textContent = countDeleted;
+        el.kpiModified.textContent = countModified;
+        el.kpiUnchanged.textContent = countUnchanged;
+
+        el.resultSection.classList.remove("hidden");
+        renderTable();
+      }
+
+      // 快捷篩選
+      window.setQuickFilter = function (filterType) {
+        state.activeFilter = filterType;
+        if (filterType === "unchanged") {
+          el.showUnchanged.checked = true;
+        }
+        document.querySelectorAll(".kpi-card").forEach((c) => {
+          c.classList.toggle("active", c.dataset.filter === filterType);
+        });
+        renderTable();
+      };
+
+      // 渲染明細表格
+      function renderTable() {
+        const thead = el.diffTable.querySelector("thead");
+        const tbody = el.diffTable.querySelector("tbody");
+        const keyword = el.searchInput.value.trim().toLowerCase();
+        const showUnchanged = el.showUnchanged.checked;
+
+        // 標題列
+        thead.innerHTML = "";
+        const trHead = document.createElement("tr");
+        const thStatus = document.createElement("th");
+        thStatus.textContent = "比對狀態";
+        trHead.appendChild(thStatus);
+
+        state.headers.forEach((h) => {
+          const th = document.createElement("th");
+          th.textContent = state.keyCols.includes(h) ? `🔑 ${h}` : h;
+          trHead.appendChild(th);
+        });
+        thead.appendChild(trHead);
+
+        // 內容列
+        tbody.innerHTML = "";
+        const filtered = state.results.filter((item) => {
+          if (state.activeFilter !== "all" && item.status !== state.activeFilter) return false;
+          if (state.activeFilter === "all" && item.status === "unchanged" && !showUnchanged) return false;
+          if (keyword) {
+            const combined =
+              item.keyDisplay.toLowerCase() +
+              " " +
+              state.headers
+                .map((h) => `${item.rowA[h] || ""} ${item.rowB[h] || ""}`)
+                .join(" ")
+                .toLowerCase();
+            if (!combined.includes(keyword)) return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          const trEmpty = document.createElement("tr");
+          const tdEmpty = document.createElement("td");
+          tdEmpty.colSpan = state.headers.length + 1;
+          tdEmpty.style.textAlign = "center";
+          tdEmpty.style.padding = "28px";
+          tdEmpty.style.color = "#64748b";
+          tdEmpty.textContent = "目前篩選條件下沒有符合的資料列。";
+          trEmpty.appendChild(tdEmpty);
+          tbody.appendChild(trEmpty);
+          return;
+        }
+
+        const statusMap = {
+          added: { label: "🟢 新增", cls: "pill-added" },
+          deleted: { label: "🔴 刪除", cls: "pill-deleted" },
+          modified: { label: "🟡 異動", cls: "pill-modified" },
+          unchanged: { label: "⚪ 相同", cls: "pill-unchanged" }
+        };
+
+        filtered.forEach((item) => {
+          const tr = document.createElement("tr");
+          tr.className = "status-" + item.status;
+
+          const tdStatus = document.createElement("td");
+          const pill = document.createElement("span");
+          pill.className = "status-pill " + statusMap[item.status].cls;
+          pill.textContent = statusMap[item.status].label;
+          tdStatus.appendChild(pill);
+          tr.appendChild(tdStatus);
+
+          state.headers.forEach((h) => {
+            const td = document.createElement("td");
+            if (item.status === "modified" && item.changedCols.includes(h)) {
+              td.className = "cell-changed";
+              const oldSpan = document.createElement("span");
+              oldSpan.className = "old-val";
+              oldSpan.textContent = item.rowA[h] === "" ? "(空白)" : item.rowA[h];
+
+              const arrow = document.createElement("span");
+              arrow.className = "arrow";
+              arrow.textContent = "→";
+
+              const newSpan = document.createElement("span");
+              newSpan.className = "new-val";
+              newSpan.textContent = item.rowB[h] === "" ? "(空白)" : item.rowB[h];
+
+              td.appendChild(oldSpan);
+              td.appendChild(arrow);
+              td.appendChild(newSpan);
+            } else if (item.status === "deleted") {
+              td.textContent = item.rowA[h] ?? "";
+            } else {
+              td.textContent = item.rowB[h] ?? item.rowA[h] ?? "";
+            }
+            tr.appendChild(td);
+          });
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      // 匯出 CSV（含 UTF-8 BOM）
+      function exportCsv() {
+        const rows = [];
+        const headerRow = ["比對狀態", "異動欄位", ...state.headers];
+        rows.push(headerRow);
+
+        const labelMap = { added: "新增", deleted: "刪除", modified: "異動", unchanged: "完全相同" };
+
+        state.results.forEach((item) => {
+          const line = [labelMap[item.status], item.changedCols.join("、")];
+          state.headers.forEach((h) => {
+            if (item.status === "modified" && item.changedCols.includes(h)) {
+              line.push(`${item.rowA[h] ?? ""} -> ${item.rowB[h] ?? ""}`);
+            } else if (item.status === "deleted") {
+              line.push(item.rowA[h] ?? "");
+            } else {
+              line.push(item.rowB[h] ?? item.rowA[h] ?? "");
+            }
+          });
+          rows.push(line);
+        });
+
+        const csvContent = rows
+          .map((r) =>
+            r
+              .map((cell) => {
+                const s = String(cell ?? "");
+                return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+              })
+              .join(",")
+          )
+          .join("\r\n");
+
+        const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Excel比對差異報告_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // 匯出 XLSX（需本機 SheetJS）
+      function exportXlsx() {
+        if (!hasSheetJS) return;
+        const rows = [["比對狀態", "異動欄位", ...state.headers]];
+        const labelMap = { added: "新增", deleted: "刪除", modified: "異動", unchanged: "完全相同" };
+
+        state.results.forEach((item) => {
+          const line = [labelMap[item.status], item.changedCols.join("、")];
+          state.headers.forEach((h) => {
+            if (item.status === "modified" && item.changedCols.includes(h)) {
+              line.push(`${item.rowA[h] ?? ""} → ${item.rowB[h] ?? ""}`);
+            } else if (item.status === "deleted") {
+              line.push(item.rowA[h] ?? "");
+            } else {
+              line.push(item.rowB[h] ?? item.rowA[h] ?? "");
+            }
+          });
+          rows.push(line);
+        });
+
+        const wb = window.XLSX.utils.book_new();
+        const ws = window.XLSX.utils.aoa_to_sheet(rows);
+        window.XLSX.utils.book_append_sheet(wb, ws, "比對差異報告");
+        window.XLSX.writeFile(wb, `Excel比對差異報告_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      }
+
+      // 綁定事件
+      bindDropZone(el.dropA, el.fileA, "A");
+      bindDropZone(el.dropB, el.fileB, "B");
+      el.sheetA.addEventListener("change", updateKeyCheckboxes);
+      el.sheetB.addEventListener("change", updateKeyCheckboxes);
+      el.btnCompare.addEventListener("click", runCompare);
+      el.showUnchanged.addEventListener("change", renderTable);
+      el.searchInput.addEventListener("input", renderTable);
+      el.btnResetFilter.addEventListener("click", () => {
+        state.activeFilter = "all";
+        el.searchInput.value = "";
+        document.querySelectorAll(".kpi-card").forEach((c) => c.classList.remove("active"));
+        renderTable();
+      });
+      el.btnExportCsv.addEventListener("click", exportCsv);
+      el.btnExportXlsx.addEventListener("click", exportXlsx);
+
+      initStatus();
+    })();
+  </script>
+</body>
+</html>

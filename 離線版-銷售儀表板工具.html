@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>企業銷售明細商業智慧儀表板</title>
+  <!-- 離線使用提醒：請將 xlsx.full.min.js 放在與此 HTML 同一個資料夾即可完全離線解析 Excel -->
+  <script src="./xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #111827;
+      --text-secondary: #64748b;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #e0e7ff;
+      --danger: #dc2626;
+      --danger-border: #fca5a5;
+      --success: #0d9488;
+      --orange: #d97706;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      --font: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 18px 20px 48px;
+    }
+
+    /* Top Header */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.01em;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #334155;
+    }
+    .meta-pill.blue {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1d4ed8;
+    }
+
+    /* Action Row */
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: #1f2937;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-danger-outline {
+      color: var(--danger);
+      border-color: var(--danger-border);
+      background: #fff;
+    }
+    .btn-danger-outline:hover:not(:disabled) {
+      background: #fef2f2;
+    }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      border-radius: 7px;
+    }
+
+    /* Filter Strip */
+    .filter-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .filter-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .filter-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+    .chip-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.82rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip-check.checked {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+      font-weight: 600;
+    }
+    .chip-check input { margin: 0; cursor: pointer; }
+    select.form-select {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-family: inherit;
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .card-subtitle {
+      margin-top: 3px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: var(--radius);
+      padding: 36px 20px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+    .dropzone-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+    .dropzone-desc {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    /* Alerts */
+    .alert {
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+    }
+    .alert-danger { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .alert-warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .hidden { display: none !important; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    thead th {
+      padding: 10px 12px;
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 700;
+      text-align: right;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    thead th:first-child { text-align: left; }
+    tbody td {
+      padding: 12px;
+      text-align: right;
+      border-bottom: 1px solid #f1f5f9;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    tbody td:first-child {
+      text-align: left;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    tbody tr:hover td { background: #f8fafc; }
+    tbody tr.total-row td {
+      background: #f1f5f9;
+      font-weight: 800;
+      color: #0f172a;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1px solid var(--border);
+    }
+    .cell-bar-wrap {
+      display: inline-flex;
+      justify-content: flex-end;
+      align-items: center;
+      position: relative;
+      min-width: 90px;
+      width: 100%;
+      height: 28px;
+    }
+    .cell-bar-fill {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      background: #e0e7ff;
+      border-radius: 5px;
+      z-index: 0;
+      transition: width 0.25s ease;
+    }
+    .cell-bar-text {
+      position: relative;
+      z-index: 1;
+      padding: 0 8px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .sub-count {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      font-weight: 400;
+      margin-top: 2px;
+    }
+    .drill-cell { cursor: pointer; }
+    .drill-cell:hover .cell-bar-fill { background: #c7d2fe; }
+    .drill-cell:hover { color: var(--primary); }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 980px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 8px;
+      font-size: 0.8rem;
+      color: #334155;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+    .legend-dot.circle { border-radius: 999px; }
+
+    /* Custom Tooltip */
+    .svg-tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      z-index: 9999;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    /* Pivot 3 controls */
+    .pivot3-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .pivot3-controls label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Status Pill */
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .status-shipped { background: #dcfce7; color: #166534; }
+    .status-pending { background: #fef3c7; color: #92400e; }
+    .status-canceled { background: #fee2e2; color: #991b1b; }
+
+    .footer-note {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px dashed #cbd5e1;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    @media print {
+      body { background: #fff; }
+      .no-print { display: none !important; }
+      .container { max-width: 100%; padding: 0; }
+      .card, .top-bar { box-shadow: none; break-inside: avoid; }
+      .charts-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="6" y1="18" x2="6" y2="12"></line>
+            <line x1="12" y1="18" x2="12" y2="6"></line>
+            <line x1="18" y1="18" x2="18" y2="10"></line>
+          </svg>
+        </div>
+        <div>
+          <h1>企業銷售明細商業智慧儀表板</h1>
+          <p>100% 離線純瀏覽器記憶體運算，資料不落地不上傳</p>
+        </div>
+      </div>
+      <div class="header-meta" id="headerMeta">
+        <span class="meta-pill" id="metaFile">尚未載入檔案</span>
+        <span class="meta-pill blue" id="metaStatus">認列狀態：已出貨</span>
+      </div>
+    </header>
+
+    <!-- Action Bar -->
+    <div class="action-bar no-print">
+      <button type="button" class="btn btn-danger-outline" id="btnClearData" disabled>🗑 清除所有資料</button>
+      <button type="button" class="btn" id="btnExportCsv" disabled>⬇ 匯出樞紐報表 (.csv)</button>
+      <button type="button" class="btn btn-primary" id="btnPrint" disabled>🖨 列印 / 存為 PDF</button>
+      <button type="button" class="btn" id="btnLoadSample" style="margin-left:auto;">載入範例資料</button>
+    </div>
+
+    <!-- Warnings -->
+    <div id="xlsxMissingAlert" class="alert alert-danger hidden no-print">
+      <strong>尚未偵測到 SheetJS 離線元件（xlsx.full.min.js）</strong>：請將 <code>xlsx.full.min.js</code> 放在與本檔案同一個資料夾後重新整理頁面，即可離線解析 Excel（<code>.xlsx</code> / <code>.xls</code>）。在尚未放置前，仍可直接使用 <code>.csv</code> 或點擊「載入範例資料」。
+    </div>
+    <div id="parseAlert" class="alert alert-warning hidden"></div>
+
+    <!-- Dropzone -->
+    <section class="card no-print" id="uploadCard">
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="拖曳或點擊上傳銷售明細檔案">
+        <div class="dropzone-title">拖曳「銷售明細」Excel / CSV 檔案到此處，或點擊選擇檔案</div>
+        <div class="dropzone-desc">
+          目標工作表：<code>銷售明細</code>（找不到則自動讀取第一個工作表）<br />
+          必要欄位：<code>銷售日期</code>、<code>訂單編號</code>、<code>業務區域</code>、<code>產品類別</code>、<code>訂單狀態</code>、<code>未稅銷售額（元）</code>
+        </div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <main id="dashboard" class="hidden">
+      <!-- Filter Strip -->
+      <section class="filter-strip no-print">
+        <div class="filter-item">
+          <span class="filter-label">訂單狀態：</span>
+          <div id="statusChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        </div>
+        <div class="filter-item">
+          <span class="filter-label">業務區域：</span>
+          <select id="regionSelect" class="form-select"><option value="ALL">全部區域</option></select>
+        </div>
+        <div class="filter-item">
+          <span class="filter-label">產品類別：</span>
+          <select id="categorySelect" class="form-select"><option value="ALL">全部類別</option></select>
+        </div>
+        <div class="filter-item">
+          <span class="filter-label">銷售月份：</span>
+          <select id="monthSelect" class="form-select"><option value="ALL">全部月份</option></select>
+        </div>
+      </section>
+
+      <!-- View 1: Regional x Category Cross Pivot with Data Bars -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">視角一：業務區域 × 產品類別 銷售額交叉樞紐表</h2>
+            <div class="card-subtitle" id="view1Subtitle">認列狀態：已出貨（儲存格底色條代表相對於全表最高單格之銷售佔比）</div>
+          </div>
+        </div>
+        <div class="table-wrap" id="view1TableWrap"></div>
+      </section>
+
+      <!-- Charts A & B -->
+      <div class="charts-grid">
+        <section class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">圖表 A：各業務區域產品類別銷售結構</h2>
+              <div class="card-subtitle">依目前勾選之訂單狀態統計未稅銷售額（元）</div>
+            </div>
+          </div>
+          <div class="chart-legend" id="chartALegend"></div>
+          <div id="chartAWrap"></div>
+        </section>
+
+        <section class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">圖表 B：每日銷售趨勢圖</h2>
+              <div class="card-subtitle">依銷售日期由早到晚排列（滑鼠懸停可檢視當日明細）</div>
+            </div>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-dot" style="background:#2563eb;"></span>當日未稅銷售額</span>
+            <span class="legend-item"><span class="legend-dot circle" style="background:#0f172a;"></span>趨勢折線節點</span>
+          </div>
+          <div id="chartBWrap"></div>
+        </section>
+      </div>
+
+      <!-- View 2: Operational Health Pivot -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">視角二：業務區域 × 訂單狀態 營運健康度樞紐表</h2>
+            <div class="card-subtitle">全檔總覽（不受上方篩選器限制，並排檢視各區域之已出貨、待出貨與已取消金額及筆數）</div>
+          </div>
+        </div>
+        <div class="table-wrap" id="view2TableWrap"></div>
+      </section>
+
+      <!-- View 3: Custom Dynamic Pivot Generator -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">視角三：自訂動態樞紐產生器</h2>
+            <div class="card-subtitle">自由組合列維度、欄維度與統計指標，即時產生多維度交叉分析</div>
+          </div>
+          <div class="pivot3-controls no-print">
+            <label>列維度：
+              <select id="p3Row" class="form-select">
+                <option value="產品類別" selected>產品類別</option>
+                <option value="業務區域">業務區域</option>
+                <option value="訂單狀態">訂單狀態</option>
+                <option value="銷售日期">銷售日期</option>
+                <option value="銷售月份">銷售月份</option>
+              </select>
+            </label>
+            <label>欄維度：
+              <select id="p3Col" class="form-select">
+                <option value="銷售日期" selected>銷售日期</option>
+                <option value="銷售月份">銷售月份</option>
+                <option value="業務區域">業務區域</option>
+                <option value="產品類別">產品類別</option>
+                <option value="訂單狀態">訂單狀態</option>
+              </select>
+            </label>
+            <label>統計指標：
+              <select id="p3Metric" class="form-select">
+                <option value="sum" selected>銷售額加總 (元)</option>
+                <option value="count">訂單明細筆數</option>
+                <option value="avg">平均單筆金額</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="table-wrap" id="view3TableWrap"></div>
+      </section>
+
+      <!-- Drill-down Detail Panel -->
+      <section class="card">
+        <details id="detailPanel">
+          <summary style="cursor:pointer;font-weight:800;font-size:0.95rem;display:flex;justify-content:space-between;align-items:center;">
+            <span>原始明細檢視表（點擊樞紐表數字可向下鑽取）</span>
+            <span style="display:flex;gap:8px;align-items:center;">
+              <span class="meta-pill blue" id="drillBadge">顯示全部篩選明細</span>
+              <button type="button" class="btn btn-sm no-print hidden" id="btnClearDrill">清除鑽取</button>
+            </span>
+          </summary>
+          <div class="table-wrap" id="detailTableWrap" style="margin-top:12px;"></div>
+        </details>
+      </section>
+    </main>
+
+    <footer class="footer-note">
+      <strong>離線部署提醒：</strong>請將 <code>xlsx.full.min.js</code> 放在與此 HTML（<code>sales-pivot-offline.html</code>）<strong>同一個資料夾</strong>即可完全離線使用。
+    </footer>
+  </div>
+
+  <div id="svgTooltip" class="svg-tooltip"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const REQUIRED_COLS = ['銷售日期', '訂單編號', '業務區域', '產品類別', '訂單狀態', '未稅銷售額（元）'];
+      const SERIES_COLORS = ['#2563eb', '#0d9488', '#d97706', '#7c3aed', '#ec4899', '#0891b2', '#65a30d'];
+
+      const state = {
+        rawRows: [],
+        fileName: '',
+        selectedStatuses: new Set(['已出貨']),
+        selectedRegion: 'ALL',
+        selectedCategory: 'ALL',
+        selectedMonth: 'ALL',
+        drillFilter: null,
+        lastPivotExport: null
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const fmtNum = (n) => Math.round(n).toLocaleString('zh-TW');
+      const fmtPct = (v, t) => (t > 0 ? ((v / t) * 100).toFixed(1) + '%' : '0.0%');
+      const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+      if (typeof window.XLSX === 'undefined') {
+        $('xlsxMissingAlert').classList.remove('hidden');
+      }
+
+      // Tooltip helpers
+      const tooltip = $('svgTooltip');
+      function showTip(e, html) {
+        tooltip.innerHTML = html;
+        tooltip.style.opacity = '1';
+        tooltip.style.left = Math.min(window.innerWidth - 220, e.clientX + 14) + 'px';
+        tooltip.style.top = Math.max(10, e.clientY - 48) + 'px';
+      }
+      function hideTip() {
+        tooltip.style.opacity = '0';
+      }
+
+      function parseExcelDate(val) {
+        if (val instanceof Date && !isNaN(val)) {
+          const y = val.getFullYear(), m = String(val.getMonth() + 1).padStart(2, '0'), d = String(val.getDate()).padStart(2, '0');
+          return { ymd: `${y}-${m}-${d}`, ym: `${y}-${m}`, md: `${m}-${d}` };
+        }
+        if (typeof val === 'number' && val > 20000 && val < 80000) {
+          const dt = new Date(Math.floor(val - 25569) * 86400 * 1000);
+          const y = dt.getUTCFullYear(), m = String(dt.getUTCMonth() + 1).padStart(2, '0'), d = String(dt.getUTCDate()).padStart(2, '0');
+          return { ymd: `${y}-${m}-${d}`, ym: `${y}-${m}`, md: `${m}-${d}` };
+        }
+        const s = String(val ?? '').trim();
+        const m1 = s.match(/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})/);
+        if (m1) {
+          const y = m1[1], m = m1[2].padStart(2, '0'), d = m1[3].padStart(2, '0');
+          return { ymd: `${y}-${m}-${d}`, ym: `${y}-${m}`, md: `${m}-${d}` };
+        }
+        return { ymd: s || '未知日期', ym: '未知月份', md: s || '?' };
+      }
+
+      function parseAmount(val, rowIndex, orderNo, warnings) {
+        if (typeof val === 'number' && !isNaN(val)) return val;
+        const cleaned = String(val ?? '').replace(/[,，\s$NT]/g, '');
+        if (cleaned === '') {
+          warnings.push(`第 ${rowIndex} 列（${orderNo}）：金額為空白，已視為 0`);
+          return 0;
+        }
+        const n = Number(cleaned);
+        if (isNaN(n)) {
+          warnings.push(`第 ${rowIndex} 列（${orderNo}）：無法轉為數值「${val}」，已視為 0`);
+          return 0;
+        }
+        return n;
+      }
+
+      function parseCsvText(text) {
+        const clean = text.replace(/^\uFEFF/, '');
+        const rows = [];
+        let row = [], field = '', inQ = false;
+        for (let i = 0; i < clean.length; i++) {
+          const c = clean[i], nx = clean[i + 1];
+          if (inQ) {
+            if (c === '"' && nx === '"') { field += '"'; i++; }
+            else if (c === '"') inQ = false;
+            else field += c;
+          } else {
+            if (c === '"') inQ = true;
+            else if (c === ',') { row.push(field); field = ''; }
+            else if (c === '\n' || c === '\r') {
+              if (c === '\r' && nx === '\n') i++;
+              row.push(field);
+              if (row.some(x => x.trim() !== '')) rows.push(row);
+              row = []; field = '';
+            } else field += c;
+          }
+        }
+        if (field || row.length) { row.push(field); if (row.some(x => x.trim() !== '')) rows.push(row); }
+        if (!rows.length) return [];
+        const headers = rows[0].map(h => h.trim());
+        return rows.slice(1).map(r => {
+          const o = {};
+          headers.forEach((h, idx) => { o[h] = r[idx] ?? ''; });
+          return o;
+        });
+      }
+
+      function showAlert(msg, type = 'warning') {
+        const el = $('parseAlert');
+        if (!msg) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+        el.className = `alert alert-${type}`;
+        el.innerHTML = msg;
+        el.classList.remove('hidden');
+      }
+
+      function processRows(jsonRows, sourceName, extraWarnings = []) {
+        if (!jsonRows || !jsonRows.length) { showAlert('檔案內沒有可解析的資料列。', 'danger'); return; }
+        const keys = Object.keys(jsonRows[0]).map(k => k.trim());
+        const missing = REQUIRED_COLS.filter(c => !keys.includes(c));
+        if (missing.length) {
+          showAlert(`<strong>格式檢核失敗，缺少必要欄位：</strong>${missing.map(m => `<code>${esc(m)}</code>`).join('、')}`, 'danger');
+          return;
+        }
+
+        const warnings = [...extraWarnings];
+        const parsed = jsonRows.map((raw, idx) => {
+          const norm = {};
+          Object.keys(raw).forEach(k => { norm[k.trim()] = raw[k]; });
+          const orderNo = String(norm['訂單編號'] ?? '').trim() || `ROW-${idx + 2}`;
+          const d = parseExcelDate(norm['銷售日期']);
+          return {
+            '銷售日期': d.ymd,
+            '銷售月份': d.ym,
+            '日期簡稱': d.md,
+            '訂單編號': orderNo,
+            '業務區域': String(norm['業務區域'] ?? '').trim() || '未分類',
+            '產品類別': String(norm['產品類別'] ?? '').trim() || '未分類',
+            '訂單狀態': String(norm['訂單狀態'] ?? '').trim() || '未分類',
+            '未稅銷售額（元）': parseAmount(norm['未稅銷售額（元）'], idx + 2, orderNo, warnings)
+          };
+        });
+
+        state.rawRows = parsed;
+        state.fileName = sourceName;
+        state.drillFilter = null;
+
+        const statuses = [...new Set(parsed.map(r => r['訂單狀態']))];
+        state.selectedStatuses = new Set(statuses.includes('已出貨') ? ['已出貨'] : statuses);
+        state.selectedRegion = 'ALL';
+        state.selectedCategory = 'ALL';
+        state.selectedMonth = 'ALL';
+
+        $('metaFile').textContent = `📄 ${sourceName}`;
+        $('uploadCard').classList.add('hidden');
+        $('dashboard').classList.remove('hidden');
+        $('btnClearData').disabled = false;
+        $('btnExportCsv').disabled = false;
+        $('btnPrint').disabled = false;
+
+        if (warnings.length) {
+          showAlert(`<strong>解析提醒（${warnings.length} 項）：</strong><br/>` + warnings.slice(0, 5).map(w => `• ${esc(w)}`).join('<br/>'), 'warning');
+        } else {
+          showAlert('', 'warning');
+        }
+
+        buildFilterUI();
+        renderAll();
+      }
+
+      function handleFile(file) {
+        if (!file) return;
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (ext === 'csv' && typeof window.XLSX === 'undefined') {
+          const r = new FileReader();
+          r.onload = (e) => processRows(parseCsvText(e.target.result), file.name);
+          r.readAsText(file, 'utf-8');
+          return;
+        }
+        if (typeof window.XLSX === 'undefined') {
+          showAlert('尚未偵測到 <code>xlsx.full.min.js</code>，請將該檔放在與此 HTML 同一個資料夾。', 'danger');
+          return;
+        }
+        const r = new FileReader();
+        r.onload = (e) => {
+          try {
+            const wb = window.XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false });
+            const extra = [];
+            let sheet = '銷售明細';
+            if (!wb.SheetNames.includes(sheet)) {
+              sheet = wb.SheetNames[0];
+              extra.push(`找不到「銷售明細」工作表，已自動讀取「${sheet}」`);
+            }
+            const json = window.XLSX.utils.sheet_to_json(wb.Sheets[sheet], { defval: '' });
+            processRows(json, file.name, extra);
+          } catch (err) {
+            showAlert(`檔案解析失敗：${esc(err.message)}`, 'danger');
+          }
+        };
+        r.readAsArrayBuffer(file);
+      }
+
+      function buildFilterUI() {
+        const statuses = [...new Set(state.rawRows.map(r => r['訂單狀態']))].sort();
+        const regions = [...new Set(state.rawRows.map(r => r['業務區域']))].sort();
+        const cats = [...new Set(state.rawRows.map(r => r['產品類別']))].sort();
+        const months = [...new Set(state.rawRows.map(r => r['銷售月份']))].sort();
+
+        const chipWrap = $('statusChips');
+        chipWrap.innerHTML = '';
+        statuses.forEach(st => {
+          const lbl = document.createElement('label');
+          lbl.className = 'chip-check' + (state.selectedStatuses.has(st) ? ' checked' : '');
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = state.selectedStatuses.has(st);
+          cb.addEventListener('change', () => {
+            if (cb.checked) state.selectedStatuses.add(st); else state.selectedStatuses.delete(st);
+            lbl.classList.toggle('checked', cb.checked);
+            state.drillFilter = null;
+            renderAll();
+          });
+          lbl.appendChild(cb);
+          lbl.appendChild(document.createTextNode(st));
+          chipWrap.appendChild(lbl);
+        });
+
+        $('regionSelect').innerHTML = `<option value="ALL">全部區域</option>` + regions.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+        $('categorySelect').innerHTML = `<option value="ALL">全部類別</option>` + cats.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+        $('monthSelect').innerHTML = `<option value="ALL">全部月份</option>` + months.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+      }
+
+      function getFilteredRows() {
+        return state.rawRows.filter(r => {
+          if (!state.selectedStatuses.has(r['訂單狀態'])) return false;
+          if (state.selectedRegion !== 'ALL' && r['業務區域'] !== state.selectedRegion) return false;
+          if (state.selectedCategory !== 'ALL' && r['產品類別'] !== state.selectedCategory) return false;
+          if (state.selectedMonth !== 'ALL' && r['銷售月份'] !== state.selectedMonth) return false;
+          return true;
+        });
+      }
+
+      function computePivot(rows, rf, cf) {
+        const rowKeys = [...new Set(rows.map(r => r[rf]))].sort();
+        const colKeys = [...new Set(rows.map(r => r[cf]))].sort();
+        const matrix = {}, rowTotals = {}, colTotals = {};
+        let grandSum = 0, grandCount = 0, maxCell = 0;
+
+        rowKeys.forEach(rk => {
+          matrix[rk] = {}; rowTotals[rk] = { sum: 0, count: 0 };
+          colKeys.forEach(ck => { matrix[rk][ck] = { sum: 0, count: 0 }; });
+        });
+        colKeys.forEach(ck => { colTotals[ck] = { sum: 0, count: 0 }; });
+
+        rows.forEach(r => {
+          const rk = r[rf], ck = r[cf], amt = r['未稅銷售額（元）'];
+          matrix[rk][ck].sum += amt; matrix[rk][ck].count += 1;
+          rowTotals[rk].sum += amt; rowTotals[rk].count += 1;
+          colTotals[ck].sum += amt; colTotals[ck].count += 1;
+          grandSum += amt; grandCount += 1;
+          if (matrix[rk][ck].sum > maxCell) maxCell = matrix[rk][ck].sum;
+        });
+
+        return { rowKeys, colKeys, matrix, rowTotals, colTotals, grandSum, grandCount, maxCell };
+      }
+
+      function renderAll() {
+        const rows = getFilteredRows();
+        const statusText = [...state.selectedStatuses].join('、') || '無';
+        $('metaStatus').textContent = `認列狀態：${statusText}`;
+        $('view1Subtitle').textContent = `認列狀態：${statusText}（儲存格底色條代表相對於全表最高單格之銷售佔比）`;
+
+        renderView1(rows);
+        renderChartA(rows);
+        renderChartB(rows);
+        renderView2(state.rawRows);
+        renderView3(rows);
+        renderDetail(rows);
+      }
+
+      // View 1: Regional x Category with inline bar fill
+      function renderView1(rows) {
+        const p = computePivot(rows, '業務區域', '產品類別');
+        if (!p.rowKeys.length) {
+          $('view1TableWrap').innerHTML = '<div style="padding:24px;text-align:center;color:#64748b;">無符合條件資料</div>';
+          state.lastPivotExport = null;
+          return;
+        }
+        const headers = ['業務區域 \\ 產品類別', ...p.colKeys, '區域小計(元)', '營收佔比 %'];
+        let html = `<table><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>`;
+        const eRows = [];
+
+        p.rowKeys.forEach(rk => {
+          const rt = p.rowTotals[rk];
+          const er = [rk];
+          html += `<tr><td>${esc(rk)}</td>`;
+          p.colKeys.forEach(ck => {
+            const cell = p.matrix[rk][ck];
+            const pctW = p.maxCell > 0 ? Math.round((cell.sum / p.maxCell) * 100) : 0;
+            html += `<td class="drill-cell" data-rf="業務區域" data-rv="${esc(rk)}" data-cf="產品類別" data-cv="${esc(ck)}" data-all="0">` +
+              `<div class="cell-bar-wrap"><div class="cell-bar-fill" style="width:${pctW}%;"></div><span class="cell-bar-text">${fmtNum(cell.sum)}</span></div></td>`;
+            er.push(Math.round(cell.sum));
+          });
+          html += `<td style="font-weight:800;">${fmtNum(rt.sum)}</td><td style="font-weight:700;">${fmtPct(rt.sum, p.grandSum)}</td></tr>`;
+          er.push(Math.round(rt.sum), fmtPct(rt.sum, p.grandSum));
+          eRows.push(er);
+        });
+
+        const totE = ['總計'];
+        html += `<tr class="total-row"><td>總計</td>`;
+        p.colKeys.forEach(ck => {
+          html += `<td>${fmtNum(p.colTotals[ck].sum)}</td>`;
+          totE.push(Math.round(p.colTotals[ck].sum));
+        });
+        html += `<td>${fmtNum(p.grandSum)}</td><td>100.0%</td></tr></tbody></table>`;
+        totE.push(Math.round(p.grandSum), '100.0%');
+        eRows.push(totE);
+
+        $('view1TableWrap').innerHTML = html;
+        state.lastPivotExport = { headers, rows: eRows };
+        bindDrill($('view1TableWrap'));
+      }
+
+      // Chart A: Grouped Bar Chart
+      function renderChartA(rows) {
+        const p = computePivot(rows, '業務區域', '產品類別');
+        const wrap = $('chartAWrap'), legend = $('chartALegend');
+        if (!p.rowKeys.length || !p.colKeys.length) {
+          wrap.innerHTML = '<div style="padding:36px;text-align:center;color:#64748b;">無資料</div>';
+          legend.innerHTML = '';
+          return;
+        }
+        legend.innerHTML = p.colKeys.map((ck, i) => `<span class="legend-item"><span class="legend-dot" style="background:${SERIES_COLORS[i % SERIES_COLORS.length]}"></span>${esc(ck)}</span>`).join('');
+
+        const W = 540, H = 260, pad = { t: 18, r: 16, b: 36, l: 54 };
+        const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+        let maxV = 1;
+        p.rowKeys.forEach(rk => p.colKeys.forEach(ck => { if (p.matrix[rk][ck].sum > maxV) maxV = p.matrix[rk][ck].sum; }));
+
+        let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">`;
+        for (let i = 0; i <= 4; i++) {
+          const val = (maxV / 4) * i;
+          const y = pad.t + ph - (val / maxV) * ph;
+          const lbl = val >= 10000 ? Math.round(val / 10000) + '萬' : fmtNum(val);
+          svg += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="#e5e7eb" stroke-dasharray="${i === 0 ? '' : '3,3'}"/>`;
+          svg += `<text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${lbl}</text>`;
+        }
+
+        const gStep = pw / p.rowKeys.length;
+        const nCol = p.colKeys.length;
+        const barW = Math.min(34, (gStep * 0.72) / nCol);
+        const totalGW = barW * nCol + (nCol - 1) * 5;
+
+        p.rowKeys.forEach((rk, ri) => {
+          const startX = pad.l + gStep * ri + (gStep - totalGW) / 2;
+          p.colKeys.forEach((ck, ci) => {
+            const cell = p.matrix[rk][ck];
+            const bh = (cell.sum / maxV) * ph;
+            const x = startX + ci * (barW + 5);
+            const y = pad.t + ph - bh;
+            const color = SERIES_COLORS[ci % SERIES_COLORS.length];
+            svg += `<rect class="chart-a-bar" x="${x}" y="${y}" width="${barW}" height="${Math.max(0, bh)}" fill="${color}" rx="4" data-tip="${esc(`${rk} · ${ck}<br/>未稅銷售額：NT$ ${fmtNum(cell.sum)}<br/>訂單筆數：${cell.count} 筆`)}"/>`;
+          });
+          svg += `<text x="${pad.l + gStep * ri + gStep / 2}" y="${H - 12}" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">${esc(rk)}</text>`;
+        });
+        svg += `</svg>`;
+        wrap.innerHTML = svg;
+        wrap.querySelectorAll('.chart-a-bar').forEach(el => {
+          el.addEventListener('mousemove', e => showTip(e, el.dataset.tip));
+          el.addEventListener('mouseleave', hideTip);
+        });
+      }
+
+      // Chart B: Daily Sales Trend (Bars + Line + Dots)
+      function renderChartB(rows) {
+        const wrap = $('chartBWrap');
+        const map = {};
+        rows.forEach(r => {
+          const d = r['銷售日期'];
+          if (!map[d]) map[d] = { sum: 0, count: 0, md: r['日期簡稱'] };
+          map[d].sum += r['未稅銷售額（元）'];
+          map[d].count += 1;
+        });
+        const dates = Object.keys(map).sort();
+        if (!dates.length) {
+          wrap.innerHTML = '<div style="padding:36px;text-align:center;color:#64748b;">無資料</div>';
+          return;
+        }
+        const W = 540, H = 260, pad = { t: 18, r: 16, b: 36, l: 54 };
+        const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+        const maxV = Math.max(...dates.map(d => map[d].sum), 1);
+
+        let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">`;
+        for (let i = 0; i <= 4; i++) {
+          const val = (maxV / 4) * i;
+          const y = pad.t + ph - (val / maxV) * ph;
+          const lbl = val >= 10000 ? Math.round(val / 10000) + '萬' : fmtNum(val);
+          svg += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="#e5e7eb" stroke-dasharray="${i === 0 ? '' : '3,3'}"/>`;
+          svg += `<text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${lbl}</text>`;
+        }
+
+        const step = pw / dates.length;
+        const barW = Math.min(28, step * 0.45);
+        const pts = [];
+
+        dates.forEach((d, i) => {
+          const cx = pad.l + step * i + step / 2;
+          const v = map[d].sum;
+          const bh = (v / maxV) * ph;
+          const y = pad.t + ph - bh;
+          pts.push(`${cx},${y}`);
+          svg += `<rect class="chart-b-pt" x="${cx - barW / 2}" y="${y}" width="${barW}" height="${bh}" fill="#dbeafe" rx="3" data-tip="${esc(`${d}<br/>當日未稅銷售額：NT$ ${fmtNum(v)}<br/>訂單筆數：${map[d].count} 筆`)}"/>`;
+          svg += `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="10.5" fill="#475569">${esc(map[d].md)}</text>`;
+        });
+
+        svg += `<polyline points="${pts.join(' ')}" fill="none" stroke="#2563eb" stroke-width="2.2"/>`;
+        dates.forEach((d, i) => {
+          const [cx, cy] = pts[i].split(',');
+          svg += `<circle class="chart-b-pt" cx="${cx}" cy="${cy}" r="3.6" fill="#0f172a" data-tip="${esc(`${d}<br/>當日未稅銷售額：NT$ ${fmtNum(map[d].sum)}<br/>訂單筆數：${map[d].count} 筆`)}"/>`;
+        });
+        svg += `</svg>`;
+        wrap.innerHTML = svg;
+        wrap.querySelectorAll('.chart-b-pt').forEach(el => {
+          el.addEventListener('mousemove', e => showTip(e, el.dataset.tip));
+          el.addEventListener('mouseleave', hideTip);
+        });
+      }
+
+      // View 2: Operational Health Pivot (All data, ignoring filters)
+      function renderView2(allRows) {
+        const p = computePivot(allRows, '業務區域', '訂單狀態');
+        const preferred = ['已出貨', '待出貨', '已取消'];
+        const cols = [...new Set([...preferred.filter(c => p.colKeys.includes(c)), ...p.colKeys])];
+
+        let html = `<table><thead><tr><th>業務區域 \\ 訂單狀態</th>` +
+          cols.map(c => `<th>${esc(c)} (金額 / 筆數)</th>`).join('') +
+          `<th>區域總接單 (金額 / 筆數)</th></tr></thead><tbody>`;
+
+        p.rowKeys.forEach(rk => {
+          const rt = p.rowTotals[rk];
+          html += `<tr><td>${esc(rk)}</td>`;
+          cols.forEach(ck => {
+            const cell = p.matrix[rk][ck] || { sum: 0, count: 0 };
+            html += `<td class="drill-cell" data-rf="業務區域" data-rv="${esc(rk)}" data-cf="訂單狀態" data-cv="${esc(ck)}" data-all="1">` +
+              `${fmtNum(cell.sum)}<span class="sub-count">(${cell.count} 筆)</span></td>`;
+          });
+          html += `<td style="font-weight:800;">${fmtNum(rt.sum)}<span class="sub-count">(${rt.count} 筆)</span></td></tr>`;
+        });
+
+        html += `<tr class="total-row"><td>全公司總計</td>`;
+        cols.forEach(ck => {
+          const ct = p.colTotals[ck] || { sum: 0, count: 0 };
+          html += `<td>${fmtNum(ct.sum)}<span class="sub-count">(${ct.count} 筆)</span></td>`;
+        });
+        html += `<td>${fmtNum(p.grandSum)}<span class="sub-count">(${p.grandCount} 筆)</span></td></tr></tbody></table>`;
+        $('view2TableWrap').innerHTML = html;
+        bindDrill($('view2TableWrap'));
+      }
+
+      // View 3: Custom Dynamic Pivot Generator
+      function renderView3(rows) {
+        const rf = $('p3Row').value;
+        const cf = $('p3Col').value;
+        const metric = $('p3Metric').value;
+        const p = computePivot(rows, rf, cf);
+
+        if (!p.rowKeys.length) {
+          $('view3TableWrap').innerHTML = '<div style="padding:20px;text-align:center;color:#64748b;">無符合條件資料</div>';
+          return;
+        }
+        const fCell = (c) => metric === 'count' ? fmtNum(c.count) : (metric === 'avg' ? (c.count ? fmtNum(c.sum / c.count) : '0') : fmtNum(c.sum));
+        let html = `<table><thead><tr><th>${esc(rf)} \\ ${esc(cf)}</th>` +
+          p.colKeys.map(ck => `<th>${esc(ck)}</th>`).join('') +
+          `<th>小計 (${metric === 'count' ? '筆' : '元'})</th></tr></thead><tbody>`;
+
+        p.rowKeys.forEach(rk => {
+          html += `<tr><td>${esc(rk)}</td>`;
+          p.colKeys.forEach(ck => {
+            html += `<td class="drill-cell" data-rf="${esc(rf)}" data-rv="${esc(rk)}" data-cf="${esc(cf)}" data-cv="${esc(ck)}" data-all="0">${fCell(p.matrix[rk][ck])}</td>`;
+          });
+          html += `<td style="font-weight:800;">${fCell(p.rowTotals[rk])}</td></tr>`;
+        });
+
+        html += `<tr class="total-row"><td>總計</td>`;
+        p.colKeys.forEach(ck => { html += `<td>${fCell(p.colTotals[ck])}</td>`; });
+        html += `<td>${fCell({ sum: p.grandSum, count: p.grandCount })}</td></tr></tbody></table>`;
+        $('view3TableWrap').innerHTML = html;
+        bindDrill($('view3TableWrap'));
+      }
+
+      function bindDrill(container) {
+        container.querySelectorAll('td.drill-cell').forEach(td => {
+          td.addEventListener('click', () => {
+            state.drillFilter = {
+              rf: td.dataset.rf, rv: td.dataset.rv,
+              cf: td.dataset.cf, cv: td.dataset.cv,
+              useAll: td.dataset.all === '1'
+            };
+            $('detailPanel').open = true;
+            renderDetail(getFilteredRows());
+            $('detailPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          });
+        });
+      }
+
+      function renderDetail(filteredRows) {
+        let target = filteredRows;
+        if (state.drillFilter) {
+          const df = state.drillFilter;
+          target = (df.useAll ? state.rawRows : filteredRows).filter(r => r[df.rf] === df.rv && r[df.cf] === df.cv);
+          $('drillBadge').textContent = `鑽取：${df.rv} × ${df.cv}（${target.length} 筆）`;
+          $('btnClearDrill').classList.remove('hidden');
+        } else {
+          $('drillBadge').textContent = `顯示篩選明細（${target.length} 筆）`;
+          $('btnClearDrill').classList.add('hidden');
+        }
+        const cls = (s) => s === '已出貨' ? 'status-shipped' : (s === '待出貨' ? 'status-pending' : 'status-canceled');
+        let html = `<table><thead><tr><th>銷售日期</th><th>訂單編號</th><th>業務區域</th><th>產品類別</th><th>訂單狀態</th><th>未稅銷售額（元）</th></tr></thead><tbody>`;
+        target.slice(0, 200).forEach(r => {
+          html += `<tr><td>${esc(r['銷售日期'])}</td><td style="text-align:left;">${esc(r['訂單編號'])}</td>` +
+            `<td style="text-align:left;">${esc(r['業務區域'])}</td><td style="text-align:left;">${esc(r['產品類別'])}</td>` +
+            `<td><span class="status-pill ${cls(r['訂單狀態'])}">${esc(r['訂單狀態'])}</span></td>` +
+            `<td>${fmtNum(r['未稅銷售額（元）'])}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        $('detailTableWrap').innerHTML = html;
+      }
+
+      function exportCsv() {
+        if (!state.lastPivotExport) return;
+        const { headers, rows } = state.lastPivotExport;
+        const line = (arr) => arr.map(v => {
+          const s = String(v ?? '');
+          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        }).join(',');
+        const blob = new Blob(['\uFEFF' + [line(headers), ...rows.map(line)].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `銷售樞紐報表_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      function loadSample() {
+        processRows([
+          { '銷售日期': '2026-11-03', '訂單編號': 'SO-1101', '業務區域': '中區', '產品類別': '網通設備', '訂單狀態': '已出貨', '未稅銷售額（元）': '10,000' },
+          { '銷售日期': '2026-11-05', '訂單編號': 'SO-1102', '業務區域': '北區', '產品類別': '配件', '訂單狀態': '已出貨', '未稅銷售額（元）': '3,500' },
+          { '銷售日期': '2026-11-07', '訂單編號': 'SO-1103', '業務區域': '北區', '產品類別': '網通設備', '訂單狀態': '已出貨', '未稅銷售額（元）': '14,000' },
+          { '銷售日期': '2026-11-09', '訂單編號': 'SO-1104', '業務區域': '南區', '產品類別': '網通設備', '訂單狀態': '已出貨', '未稅銷售額（元）': '12,500' },
+          { '銷售日期': '2026-11-11', '訂單編號': 'SO-1105', '業務區域': '北區', '產品類別': '維護服務', '訂單狀態': '已出貨', '未稅銷售額（元）': '4,500' },
+          { '銷售日期': '2026-11-13', '訂單編號': 'SO-1106', '業務區域': '中區', '產品類別': '配件', '訂單狀態': '已出貨', '未稅銷售額（元）': '3,200' },
+          { '銷售日期': '2026-11-15', '訂單編號': 'SO-1107', '業務區域': '南區', '產品類別': '維護服務', '訂單狀態': '已出貨', '未稅銷售額（元）': '5,000' },
+          { '銷售日期': '2026-11-17', '訂單編號': 'SO-1108', '業務區域': '南區', '產品類別': '網通設備', '訂單狀態': '已出貨', '未稅銷售額（元）': '7,500' },
+          { '銷售日期': '2026-11-18', '訂單編號': 'SO-1109', '業務區域': '北區', '產品類別': '配件', '訂單狀態': '待出貨', '未稅銷售額（元）': '3,000' },
+          { '銷售日期': '2026-11-19', '訂單編號': 'SO-1110', '業務區域': '中區', '產品類別': '配件', '訂單狀態': '已取消', '未稅銷售額（元）': '1,800' }
+        ], '樞紐練習-2026-11銷售明細.xlsx（範例）');
+      }
+
+      // Events
+      const dz = $('dropzone'), fi = $('fileInput');
+      dz.addEventListener('click', () => fi.click());
+      fi.addEventListener('change', (e) => handleFile(e.target.files[0]));
+      ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dragover'); }));
+      ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
+      dz.addEventListener('drop', e => { if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]); });
+
+      $('btnLoadSample').addEventListener('click', loadSample);
+      $('btnExportCsv').addEventListener('click', exportCsv);
+      $('btnPrint').addEventListener('click', () => window.print());
+      $('btnClearData').addEventListener('click', () => {
+        state.rawRows = []; state.drillFilter = null;
+        $('dashboard').classList.add('hidden');
+        $('uploadCard').classList.remove('hidden');
+        $('metaFile').textContent = '尚未載入檔案';
+        $('btnClearData').disabled = true;
+        $('btnExportCsv').disabled = true;
+        $('btnPrint').disabled = true;
+        fi.value = '';
+      });
+      $('regionSelect').addEventListener('change', e => { state.selectedRegion = e.target.value; state.drillFilter = null; renderAll(); });
+      $('categorySelect').addEventListener('change', e => { state.selectedCategory = e.target.value; state.drillFilter = null; renderAll(); });
+      $('monthSelect').addEventListener('change', e => { state.selectedMonth = e.target.value; state.drillFilter = null; renderAll(); });
+      ['p3Row', 'p3Col', 'p3Metric'].forEach(id => $(id).addEventListener('change', () => renderView3(getFilteredRows())));
+      $('btnClearDrill').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); state.drillFilter = null; renderDetail(getFilteredRows()); });
+    })();
+  </script>
+</body>
+</html>

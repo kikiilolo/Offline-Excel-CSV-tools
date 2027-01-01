@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>完全離線個資去識別化工具 | Offline PII De-identification Tool</title>
+  <style>
+    /* =====================================================================
+       100% 離線原生樣式系統 — 深藍灰資安主題搭配翠綠/琥珀色狀態標籤
+       不依賴任何外部字型、CDN 或框架
+       ===================================================================== */
+    :root {
+      --bg-app: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-2: #243247;
+      --bg-surface-hover: #2d3e58;
+      --bg-input: #0b1220;
+      --border-subtle: #334155;
+      --border-strong: #475569;
+
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --accent-emerald: #10b981;
+      --accent-emerald-bg: rgba(16, 185, 129, 0.14);
+      --accent-emerald-border: rgba(16, 185, 129, 0.35);
+
+      --accent-amber: #f59e0b;
+      --accent-amber-bg: rgba(245, 158, 11, 0.14);
+      --accent-amber-border: rgba(245, 158, 11, 0.35);
+
+      --accent-rose: #f43f5e;
+      --accent-rose-bg: rgba(244, 63, 94, 0.14);
+      --accent-rose-border: rgba(244, 63, 94, 0.35);
+
+      --accent-sky: #38bdf8;
+      --accent-sky-bg: rgba(56, 189, 248, 0.14);
+      --accent-sky-border: rgba(56, 189, 248, 0.35);
+
+      --accent-indigo: #6366f1;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --font-sans: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* 頂部導覽列 */
+    .topbar {
+      background: linear-gradient(180deg, #162033 0%, #0f172a 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(8px);
+    }
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #10b981 0%, #0ea5e9 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #052e16;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: var(--text-primary);
+    }
+    .brand p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .offline-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--accent-emerald-bg);
+      border: 1px solid var(--accent-emerald-border);
+      color: #6ee7b7;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    /* 主要版面 */
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(15, 23, 42, 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-primary);
+    }
+    .card-body {
+      padding: 18px;
+    }
+
+    /* 按鈕 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--accent-emerald);
+      color: #052e16;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: #34d399;
+    }
+    .btn-secondary {
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-surface-hover);
+    }
+    .btn-amber {
+      background: var(--accent-amber-bg);
+      color: #fcd34d;
+      border-color: var(--accent-amber-border);
+    }
+    .btn-amber:hover:not(:disabled) {
+      background: rgba(245, 158, 11, 0.24);
+    }
+    .btn-sky {
+      background: var(--accent-sky-bg);
+      color: #7dd3fc;
+      border-color: var(--accent-sky-border);
+    }
+    .btn-sky:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.24);
+    }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    /* 匯入與模擬資料區 */
+    .import-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 960px) {
+      .import-grid { grid-template-columns: 1fr; }
+    }
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+      padding: 26px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent-emerald);
+      background: rgba(16, 185, 129, 0.06);
+    }
+    .dropzone-icon {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 10px;
+      border-radius: 50%;
+      background: var(--bg-surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-emerald);
+    }
+    .encoding-row {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .sample-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sample-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .sample-info h4 {
+      margin: 0 0 2px;
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+    .sample-info p {
+      margin: 0;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .sample-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* 統計儀表板 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 1024px) {
+      .stats-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+    .stat-value.emerald { color: #34d399; }
+    .stat-value.amber { color: #fbbf24; }
+    .stat-value.rose { color: #fb7185; }
+    .stat-value.sky { color: #38bdf8; }
+
+    /* 標籤 */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-high {
+      background: var(--accent-rose-bg);
+      color: #fda4af;
+      border: 1px solid var(--accent-rose-border);
+    }
+    .badge-med {
+      background: var(--accent-amber-bg);
+      color: #fcd34d;
+      border: 1px solid var(--accent-amber-border);
+    }
+    .badge-num {
+      background: var(--accent-sky-bg);
+      color: #7dd3fc;
+      border: 1px solid var(--accent-sky-border);
+    }
+    .badge-low {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    .badge-done {
+      background: var(--accent-emerald-bg);
+      color: #6ee7b7;
+      border: 1px solid var(--accent-emerald-border);
+    }
+
+    /* 表單元素 */
+    select, input[type="text"], input[type="number"] {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      outline: none;
+    }
+    select:focus, input[type="text"]:focus, input[type="number"]:focus {
+      border-color: var(--accent-emerald);
+    }
+
+    /* 表格容器 */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+    th {
+      background: #162235;
+      color: var(--text-secondary);
+      font-weight: 600;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(30, 41, 59, 0.55); }
+
+    .param-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .param-box label {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .param-box input[type="number"] { width: 68px; }
+    .param-box input[type="text"] { width: 92px; }
+
+    /* 預覽對比高亮 */
+    .cell-changed {
+      background: rgba(16, 185, 129, 0.1) !important;
+      color: #6ee7b7 !important;
+      font-family: var(--font-mono);
+    }
+    .cell-orig {
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      border-right: 1px dashed var(--border-subtle);
+    }
+    .view-tabs {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+    .view-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .view-tab.active {
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+    }
+
+    /* 訊息提示框 (替代 alert) */
+    #toast-container {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      background: #1e293b;
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: slideIn 0.2s ease;
+    }
+    .toast.success { border-color: var(--accent-emerald-border); color: #a7f3d0; }
+    .toast.warn { border-color: var(--accent-amber-border); color: #fde68a; }
+    .toast.error { border-color: var(--accent-rose-border); color: #fecdd3; }
+    @keyframes slideIn {
+      from { transform: translateY(10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .footer-privacy {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 12px 0 24px;
+    }
+    .hidden { display: none !important; }
+    .mono { font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <!-- 頂部導覽列 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="m9 12 2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>個資去識別化工具 <span style="font-weight:400; color:#94a3b8; font-size:14px;">Offline PII De-identifier</span></h1>
+          <p>純本機瀏覽器運算・自動偵測敏感欄位・支援 CSV / Excel (.xls XML) 匯入匯出</p>
+        </div>
+      </div>
+      <div class="offline-badge" title="所有運算皆於本機記憶體完成，零網路傳輸">
+        <span class="pulse-dot"></span>
+        100% 離線運作・零外部依賴
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 步驟 1：資料匯入與模擬測試資料 -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          1. 匯入資料檔案或載入模擬測試資料
+        </h2>
+        <div id="loaded-file-info" style="font-size:12px; color:#94a3b8;">尚未載入資料</div>
+      </div>
+      <div class="card-body">
+        <div class="import-grid">
+          <!-- 拖放匯入區 -->
+          <div>
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="file-input" accept=".csv,.xls,.xml,.txt" class="hidden">
+              <div class="dropzone-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="12" y1="18" x2="12" y2="12"></line>
+                  <polyline points="9 15 12 12 15 15"></polyline>
+                </svg>
+              </div>
+              <div style="font-weight:600; margin-bottom:4px;">點擊選擇或拖放本機 CSV / Excel (.xls XML) 檔案至此</div>
+              <div style="font-size:12px; color:#94a3b8;">支援標準 CSV、UTF-8 with BOM、SpreadsheetML (.xls XML)</div>
+            </div>
+            <div class="encoding-row">
+              <div>
+                <label for="encoding-select">CSV 讀取編碼：</label>
+                <select id="encoding-select">
+                  <option value="utf-8">UTF-8（建議，支援多國語系）</option>
+                  <option value="big5">Big5（傳統繁體中文 Excel CSV）</option>
+                </select>
+              </div>
+              <span>若中文出現亂碼，請切換編碼後重新匯入</span>
+            </div>
+          </div>
+
+          <!-- 內建模擬測試資料 -->
+          <div class="sample-list" id="sample-list">
+            <!-- 由 JavaScript 動態渲染 3 份實務模擬資料 -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 統計摘要儀表板 -->
+    <section class="stats-grid" id="stats-section">
+      <div class="stat-card">
+        <div class="stat-label">總資料筆數</div>
+        <div class="stat-value" id="stat-rows">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">總欄位數</div>
+        <div class="stat-value sky" id="stat-cols">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">偵測敏感欄位</div>
+        <div class="stat-value rose" id="stat-pii">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已套用處理欄位</div>
+        <div class="stat-value amber" id="stat-processed">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">去識別化完成率</div>
+        <div class="stat-value emerald" id="stat-rate">0%</div>
+      </div>
+    </section>
+
+    <!-- 步驟 2：敏感欄位自動偵測與規則設定 -->
+    <section class="card" id="rules-card">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          2. 敏感欄位偵測與去識別化規則設定
+        </h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-amber btn-sm" id="btn-auto-apply">套用全部推薦策略</button>
+          <button class="btn btn-secondary btn-sm" id="btn-reset-keep">全部重設為保留原值</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="rules-empty" style="text-align:center; padding:24px; color:#94a3b8;">
+          請先匯入檔案或點擊上方任一「模擬測試資料」載入按鈕，系統將自動執行雙重敏感欄位偵測。
+        </div>
+        <div class="table-wrap hidden" id="rules-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>欄位名稱</th>
+                <th>偵測風險 / 類型</th>
+                <th>處理方式 (Strategy)</th>
+                <th>參數調整 (Parameters)</th>
+                <th>樣本預覽 (原始 → 處理後)</th>
+              </tr>
+            </thead>
+            <tbody id="rules-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 步驟 3：即時預覽與並排對比 -->
+    <section class="card" id="preview-card">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          3. 即時結果預覽與對比
+        </h2>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div class="view-tabs">
+            <button class="view-tab active" data-view="compare" id="tab-compare">並排對比視圖</button>
+            <button class="view-tab" data-view="result" id="tab-result">結果單表視圖</button>
+          </div>
+          <span style="font-size:12px; color:#94a3b8;" id="preview-count-label">顯示前 50 筆</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="preview-empty" style="text-align:center; padding:24px; color:#94a3b8;">
+          尚無預覽資料
+        </div>
+        <div class="table-wrap hidden" id="preview-table-wrap" style="max-height: 460px;">
+          <table id="preview-table">
+            <thead id="preview-thead"></thead>
+            <tbody id="preview-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 步驟 4：匯出結果與稽核紀錄 -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          4. 匯出去識別化資料與合規稽核報告
+        </h2>
+      </div>
+      <div class="card-body" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <button class="btn btn-primary" id="btn-export-csv" disabled>匯出 CSV (UTF-8 BOM)</button>
+          <button class="btn btn-sky" id="btn-export-xls" disabled>匯出 Excel (.xls XML)</button>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <button class="btn btn-secondary" id="btn-export-audit-json" disabled>匯出稽核報告 (JSON)</button>
+          <button class="btn btn-secondary" id="btn-export-audit-csv" disabled>匯出稽核報告 (CSV)</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-privacy">
+      🔒 <strong>隱私與資安承諾：</strong>本工具為 100% 離線單頁應用，不含任何外部 CDN、追蹤碼或網路請求。所有匯入檔案與個資僅於您的瀏覽器本機記憶體內即時運算，關閉視窗即自動清除。
+    </div>
+  </main>
+
+  <div id="toast-container"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =====================================================================
+         1. 內建 3 份貼近實務的模擬測試資料
+         ===================================================================== */
+      const SAMPLE_DATASETS = [
+        {
+          id: "ecommerce",
+          name: "電商訂單與會員名單",
+          desc: "含姓名、身分證、手機、Email、地址、生日、金額、卡號末四碼",
+          filename: "電商訂單與會員名單",
+          headers: ["訂單編號", "姓名", "身分證字號", "手機", "Email", "地址", "生日", "消費金額", "信用卡末四碼", "下單日期"],
+          rows: [
+            ["ORD-2026001", "陳志明", "A123456789", "0912345678", "ming.chen@example.tw", "台北市信義區松高路100號", "1990-05-14", "3450", "4821", "2026-12-01"],
+            ["ORD-2026002", "林怡君", "F234567890", "0923456789", "yichun.lin@mail.tw", "新北市板橋區文化路一段52號", "1988-11-23", "12800", "9012", "2026-12-02"],
+            ["ORD-2026003", "黃建宏", "B135792468", "0934567890", "henry.huang@demo.com", "台中市西屯區台灣大道三段99號", "1995-02-08", "890", "3345", "2026-12-03"],
+            ["ORD-2026004", "張雅婷", "E246813579", "0955112233", "yating.c@example.com", "高雄市三民區建工路415號", "1992-07-30", "5600", "7788", "2026-12-04"],
+            ["ORD-2026005", "李宗翰", "H112233445", "0966223344", "han.lee@test.tw", "桃園市中壢區中山路120號", "1983-09-19", "24900", "1120", "2026-12-05"],
+            ["ORD-2026006", "王詩涵", "D223344556", "0977334455", "shihan.w@mail.com", "台南市東區大學路1號", "1999-12-04", "1750", "6543", "2026-12-06"],
+            ["ORD-2026007", "吳冠宇", "A198765432", "0988445566", "kuanyu.wu@example.tw", "台北市大安區仁愛路四段200號", "1978-03-27", "8200", "2299", "2026-12-07"],
+            ["ORD-2026008", "劉佳穎", "F287654321", "0910556677", "jiaying.liu@demo.tw", "新竹市東區光復路二段101號", "1994-08-12", "4320", "8810", "2026-12-08"]
+          ]
+        },
+        {
+          id: "hr",
+          name: "企業員工薪資與健檢表",
+          desc: "含員工編號、姓名、身分證、年齡、部門、月薪、獎金、電話",
+          filename: "企業員工薪資與健檢表",
+          headers: ["員工編號", "姓名", "身分證字號", "性別", "年齡", "部門", "月薪", "獎金", "聯絡電話", "緊急聯絡人"],
+          rows: [
+            ["EMP-1001", "周柏翰", "A102938475", "男", "34", "資安工程部", "78000", "15000", "0911222333", "周淑芬"],
+            ["EMP-1002", "蔡欣妤", "E203948576", "女", "29", "法務合規部", "62000", "12000", "0922333444", "蔡明德"],
+            ["EMP-1003", "鄭宇軒", "B192837465", "男", "42", "數據分析部", "95000", "28000", "0933444555", "林美玲"],
+            ["EMP-1004", "謝孟潔", "F291827364", "女", "26", "產品設計部", "52000", "8000", "0955666777", "謝國華"],
+            ["EMP-1005", "郭承恩", "H183746592", "男", "38", "系統架構部", "88000", "22000", "0966777888", "陳麗華"],
+            ["EMP-1006", "許雅雯", "D274658391", "女", "31", "人力資源部", "58000", "10000", "0977888999", "許志偉"],
+            ["EMP-1007", "洪偉倫", "E165748392", "男", "47", "資訊維運部", "82000", "18000", "0988999000", "吳秋香"]
+          ]
+        },
+        {
+          id: "clinic",
+          name: "醫療診所就診紀錄",
+          desc: "含病歷號、姓名、身分證、手機、生日、年齡、科別、金額、診斷",
+          filename: "醫療診所就診紀錄",
+          headers: ["病歷號", "姓名", "身分證字號", "手機", "生日", "年齡", "就診科別", "看診金額", "診斷備註"],
+          rows: [
+            ["MRN-8801", "楊淑貞", "E211223344", "0912987654", "1968-04-15", "58", "心臟內科", "650", "高血壓定期追蹤"],
+            ["MRN-8802", "徐家豪", "A122334455", "0921876543", "1985-10-02", "41", "骨科", "450", "右肩旋轉肌拉傷"],
+            ["MRN-8803", "孫郁婷", "F233445566", "0932765432", "1997-01-20", "29", "家醫科", "350", "季節性過敏性鼻炎"],
+            ["MRN-8804", "朱俊傑", "B144556677", "0953654321", "1974-06-11", "52", "新陳代謝科", "700", "第二型糖尿病複診"],
+            ["MRN-8805", "高子晴", "D255667788", "0964543210", "2001-09-09", "25", "皮膚科", "400", "異位性皮膚炎"],
+            ["MRN-8806", "林文龍", "E166778899", "0975432109", "1959-12-28", "67", "腸胃內科", "850", "胃食道逆流檢查"]
+          ]
+        }
+      ];
+
+      const TAIWAN_FAKE_NAMES = [
+        "陳宇翔", "林思涵", "黃子軒", "張品妤", "李承澔", "王宥蓁",
+        "吳柏叡", "劉芷晴", "蔡秉翰", "楊詠晴", "許庭瑋", "鄭巧恩",
+        "謝凱文", "郭羽彤", "洪逸凡", "曾樂妍", "邱昱翔", "廖芮涵"
+      ];
+
+      /* =====================================================================
+         2. 狀態管理
+         ===================================================================== */
+      const state = {
+        filename: "",
+        headers: [],
+        rows: [],
+        rules: [], // 每個欄位的偵測與設定
+        viewMode: "compare", // "compare" | "result"
+        previewLimit: 50
+      };
+
+      /* =====================================================================
+         3. 純原生工具函式 (雜湊、可重現亂數、CSV/XLS 解析與匯出)
+         ===================================================================== */
+      function showToast(msg, type = "success") {
+        const container = document.getElementById("toast-container");
+        const el = document.createElement("div");
+        el.className = `toast ${type}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.25s ease";
+          setTimeout(() => el.remove(), 260);
+        }, 3200);
+      }
+
+      // 純 JS 確定性雜湊 (FNV-1a 64-bit 風格模擬輸出 16 碼 hex，100% 離線可用)
+      function offlineHash(input, salt = "") {
+        const str = `${salt}::${String(input)}`;
+        let h1 = 0xdeadbeef ^ str.length;
+        let h2 = 0x41c6ce57 ^ str.length;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+      }
+
+      // 可重現的偽隨機數 (-1 ~ 1)
+      function seededNoise(seedStr, rowIdx, colIdx) {
+        const hex = offlineHash(`${seedStr}-${rowIdx}-${colIdx}`, "noise");
+        const intVal = parseInt(hex.slice(0, 8), 16);
+        return (intVal / 0xffffffff) * 2 - 1;
+      }
+
+      // 解析 CSV (支援引號、逗號、換行)
+      function parseCSV(text) {
+        const clean = text.replace(/^\uFEFF/, "");
+        const rows = [];
+        let row = [];
+        let field = "";
+        let inQuotes = false;
+
+        for (let i = 0; i < clean.length; i++) {
+          const c = clean[i];
+          const next = clean[i + 1];
+          if (inQuotes) {
+            if (c === '"' && next === '"') {
+              field += '"';
+              i++;
+            } else if (c === '"') {
+              inQuotes = false;
+            } else {
+              field += c;
+            }
+          } else {
+            if (c === '"') {
+              inQuotes = true;
+            } else if (c === ",") {
+              row.push(field.trim());
+              field = "";
+            } else if (c === "\r" && next === "\n") {
+              row.push(field.trim());
+              rows.push(row);
+              row = [];
+              field = "";
+              i++;
+            } else if (c === "\n" || c === "\r") {
+              row.push(field.trim());
+              rows.push(row);
+              row = [];
+              field = "";
+            } else {
+              field += c;
+            }
+          }
+        }
+        if (field.length > 0 || row.length > 0) {
+          row.push(field.trim());
+          rows.push(row);
+        }
+        return rows.filter(r => r.some(cell => cell !== ""));
+      }
+
+      // 解析 Excel SpreadsheetML (.xls XML)
+      function parseSpreadsheetML(xmlText) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlText, "application/xml");
+        const rowNodes = Array.from(doc.getElementsByTagName("Row"));
+        const result = [];
+        for (const rNode of rowNodes) {
+          const cells = Array.from(rNode.getElementsByTagName("Cell"));
+          const rowArr = [];
+          for (const cNode of cells) {
+            const dataNode = cNode.getElementsByTagName("Data")[0];
+            rowArr.push(dataNode ? dataNode.textContent.trim() : "");
+          }
+          if (rowArr.length > 0) result.push(rowArr);
+        }
+        return result;
+      }
+
+      // 產生 CSV (含 UTF-8 BOM)
+      function toCSV(headers, rows) {
+        const escape = (v) => {
+          const s = String(v ?? "");
+          if (s.includes(",") || s.includes('"') || s.includes("\n") || s.includes("\r")) {
+            return `"${s.replace(/"/g, '""')}"`;
+          }
+          return s;
+        };
+        const lines = [headers.map(escape).join(",")];
+        for (const r of rows) {
+          lines.push(r.map(escape).join(","));
+        }
+        return "\uFEFF" + lines.join("\r\n");
+      }
+
+      // 產生 Excel SpreadsheetML (.xls XML)，強制文字格式避免前導 0 消失
+      function toSpreadsheetML(headers, rows, sheetName = "DeidentifiedData") {
+        const escXml = (s) =>
+          String(s ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        const headerXml = headers
+          .map(h => `<Cell ss:StyleID="hdr"><Data ss:Type="String">${escXml(h)}</Data></Cell>`)
+          .join("");
+        const bodyXml = rows
+          .map(r => `<Row>${r.map(c => `<Cell><Data ss:Type="String">${escXml(c)}</Data></Cell>`).join("")}</Row>`)
+          .join("\n");
+
+        return `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="hdr">
+   <Font ss:Bold="1" ss:Color="#FFFFFF"/>
+   <Interior ss:Color="#1E293B" ss:Pattern="Solid"/>
+  </Style>
+ </Styles>
+ <Worksheet ss:Name="${escXml(sheetName)}">
+  <Table>
+   <Row>${headerXml}</Row>
+   ${bodyXml}
+  </Table>
+ </Worksheet>
+</Workbook>`;
+      }
+
+      function triggerDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 120);
+      }
+
+      /* =====================================================================
+         4. 敏感欄位雙重自動偵測引擎 (欄位名稱 + 內容正則表達式)
+         ===================================================================== */
+      function detectColumn(header, values) {
+        const h = header.toLowerCase();
+        const nonEmpty = values.filter(v => String(v ?? "").trim() !== "").slice(0, 30);
+        const matchRate = (regex) => {
+          if (!nonEmpty.length) return 0;
+          const hit = nonEmpty.filter(v => regex.test(String(v).trim())).length;
+          return hit / nonEmpty.length;
+        };
+
+        // 預設結果
+        let info = {
+          risk: "low",
+          riskLabel: "一般欄位",
+          piiType: "一般文字/分類",
+          recStrategy: "keep",
+          recParams: {}
+        };
+
+        // 1. 身分證字號
+        if (/身分證|身份證|id_no|national_?id|twid/.test(h) || matchRate(/^[A-Z][1289]\d{8}$/i) >= 0.6) {
+          info = { risk: "high", riskLabel: "高風險", piiType: "台灣身分證字號", recStrategy: "mask", recParams: { template: "twid", maskChar: "*" } };
+        }
+        // 2. 手機 / 電話
+        else if (/手機|電話|tel|phone|mobile/.test(h) || matchRate(/^09\d{2}-?\d{3}-?\d{3}$/) >= 0.6) {
+          info = { risk: "high", riskLabel: "高風險", piiType: "電話/手機號碼", recStrategy: "mask", recParams: { template: "phone", maskChar: "*" } };
+        }
+        // 3. Email
+        else if (/email|e-mail|信箱|郵件/.test(h) || matchRate(/^[^\s@]+@[^\s@]+\.[^\s@]+$/) >= 0.6) {
+          info = { risk: "high", riskLabel: "高風險", piiType: "電子郵件 (Email)", recStrategy: "mask", recParams: { template: "email", maskChar: "*" } };
+        }
+        // 4. 姓名 / 緊急聯絡人
+        else if (/姓名|聯絡人|name|patient|病患/.test(h)) {
+          info = { risk: "high", riskLabel: "高風險", piiType: "姓名", recStrategy: "mask", recParams: { template: "name", maskChar: "*" } };
+        }
+        // 5. 地址
+        else if (/地址|住址|address|addr/.test(h) || matchRate(/[縣市].+[區鄉鎮市].+[路街巷弄號]/) >= 0.5) {
+          info = { risk: "high", riskLabel: "高風險", piiType: "通訊地址", recStrategy: "generalize", recParams: { genMode: "city" } };
+        }
+        // 6. 信用卡 / 卡號
+        else if (/卡號|信用卡|card|末四碼/.test(h)) {
+          info = { risk: "med", riskLabel: "中風險", piiType: "金融卡/卡號", recStrategy: "suppress", recParams: { redactText: "[已抹除]" } };
+        }
+        // 7. 病歷號 / 員工編號
+        else if (/病歷|員工編號|mrn|emp/.test(h)) {
+          info = { risk: "med", riskLabel: "中風險", piiType: "內部識別碼", recStrategy: "pseudo", recParams: { pseudoMode: "code", prefix: "ID_", salt: "SEC2026" } };
+        }
+        // 8. 生日 / 日期
+        else if (/生日|出生|birth|dob/.test(h)) {
+          info = { risk: "med", riskLabel: "中風險", piiType: "出生日期", recStrategy: "generalize", recParams: { genMode: "year" } };
+        }
+        else if (/日期|date/.test(h) || matchRate(/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/) >= 0.7) {
+          info = { risk: "med", riskLabel: "中風險", piiType: "日期", recStrategy: "generalize", recParams: { genMode: "ym" } };
+        }
+        // 9. 診斷備註 (高敏感醫療文字)
+        else if (/診斷|備註|病況|diagnosis/.test(h)) {
+          info = { risk: "high", riskLabel: "高風險", piiType: "醫療診斷/自由文字", recStrategy: "suppress", recParams: { redactText: "[已抹除]" } };
+        }
+        // 10. 數值統計 (薪資、獎金、金額、年齡)
+        else if (/薪資|月薪|獎金|金額|salary|amount|price|bonus/.test(h)) {
+          info = { risk: "num", riskLabel: "數值統計", piiType: "財務金額", recStrategy: "perturb", recParams: { noiseType: "percent", noiseVal: 10, seed: "2026" } };
+        }
+        else if (/年齡|age/.test(h)) {
+          info = { risk: "num", riskLabel: "數值統計", piiType: "年齡", recStrategy: "generalize", recParams: { genMode: "bin", binSize: 10 } };
+        }
+        else if (matchRate(/^-?\d+(\.\d+)?$/) >= 0.85 && nonEmpty.length > 0) {
+          info = { risk: "num", riskLabel: "數值統計", piiType: "純數值", recStrategy: "keep", recParams: {} };
+        }
+
+        return info;
+      }
+
+      /* =====================================================================
+         5. 六大去識別化核心處理演算法
+         ===================================================================== */
+      function defaultParamsFor(strategy) {
+        switch (strategy) {
+          case "pseudo": return { pseudoMode: "code", prefix: "USER_", salt: "SEC2026" };
+          case "mask": return { template: "custom", maskChar: "*", keepStart: 1, keepEnd: 1 };
+          case "generalize": return { genMode: "bin", binSize: 10 };
+          case "scale": return { factor: 1.2, decimals: 0 };
+          case "perturb": return { noiseType: "percent", noiseVal: 5, seed: "2026" };
+          case "suppress": return { redactText: "[已抹除]" };
+          default: return {};
+        }
+      }
+
+      function applyRule(value, rule, rowIdx, colIdx, mapCache) {
+        const str = String(value ?? "");
+        if (str === "" && rule.strategy !== "suppress") return "";
+        const p = rule.params || {};
+
+        switch (rule.strategy) {
+          case "keep":
+            return str;
+
+          case "pseudo": {
+            if (p.pseudoMode === "hash") {
+              return offlineHash(str, p.salt || "SEC2026");
+            }
+            if (p.pseudoMode === "twname") {
+              if (!mapCache.has(str)) {
+                const idx = mapCache.size % TAIWAN_FAKE_NAMES.length;
+                mapCache.set(str, TAIWAN_FAKE_NAMES[idx] + (mapCache.size >= TAIWAN_FAKE_NAMES.length ? mapCache.size : ""));
+              }
+              return mapCache.get(str);
+            }
+            // code 隨機代號（一致性映射）
+            if (!mapCache.has(str)) {
+              const num = String(mapCache.size + 1).padStart(3, "0");
+              mapCache.set(str, `${p.prefix || "USER_"}${num}`);
+            }
+            return mapCache.get(str);
+          }
+
+          case "mask": {
+            const mc = p.maskChar || "*";
+            const tpl = p.template || "custom";
+            if (tpl === "name") {
+              if (str.length <= 1) return mc;
+              if (str.length === 2) return str[0] + mc;
+              return str[0] + mc.repeat(str.length - 2) + str[str.length - 1];
+            }
+            if (tpl === "phone") {
+              if (str.length >= 7) return str.slice(0, 4) + mc.repeat(4) + str.slice(8);
+              return str.slice(0, 2) + mc.repeat(Math.max(1, str.length - 2));
+            }
+            if (tpl === "twid") {
+              return str.slice(0, 4) + mc.repeat(Math.max(1, str.length - 4));
+            }
+            if (tpl === "email") {
+              const at = str.indexOf("@");
+              if (at <= 0) return mc.repeat(4);
+              const user = str.slice(0, at);
+              const domain = str.slice(at);
+              const keep = Math.min(2, user.length);
+              return user.slice(0, keep) + mc.repeat(Math.max(3, user.length - keep)) + domain;
+            }
+            if (tpl === "addr") {
+              const m = str.match(/^(.{2,3}[縣市].{1,4}[區鄉鎮市])/);
+              return m ? m[1] + mc.repeat(5) : str.slice(0, 6) + mc.repeat(4);
+            }
+            // custom
+            const ks = Math.max(0, parseInt(p.keepStart ?? 1, 10));
+            const ke = Math.max(0, parseInt(p.keepEnd ?? 1, 10));
+            if (ks + ke >= str.length) return mc.repeat(str.length);
+            return str.slice(0, ks) + mc.repeat(str.length - ks - ke) + (ke > 0 ? str.slice(str.length - ke) : "");
+          }
+
+          case "generalize": {
+            const gm = p.genMode || "bin";
+            if (gm === "city") {
+              const m = str.match(/^(.{2,3}[縣市])/);
+              return m ? m[1] : str.slice(0, 3);
+            }
+            if (gm === "year") {
+              const m = str.match(/^(\d{4})/);
+              return m ? m[1] : str;
+            }
+            if (gm === "ym") {
+              const m = str.match(/^(\d{4}[-/]\d{1,2})/);
+              return m ? m[1] : str;
+            }
+            // bin 數值區間
+            const num = parseFloat(str.replace(/,/g, ""));
+            if (isNaN(num)) return str;
+            const bin = Math.max(1, parseFloat(p.binSize || 10));
+            const start = Math.floor(num / bin) * bin;
+            const end = start + bin - 1;
+            return `${start}-${end}`;
+          }
+
+          case "scale": {
+            const num = parseFloat(str.replace(/,/g, ""));
+            if (isNaN(num)) return str;
+            const factor = parseFloat(p.factor ?? 1.0);
+            const dec = Math.max(0, Math.min(4, parseInt(p.decimals ?? 0, 10)));
+            return (num * factor).toFixed(dec);
+          }
+
+          case "perturb": {
+            const num = parseFloat(str.replace(/,/g, ""));
+            if (isNaN(num)) return str;
+            const nVal = parseFloat(p.noiseVal ?? 5);
+            const r = seededNoise(p.seed || "2026", rowIdx, colIdx);
+            const delta = p.noiseType === "fixed" ? r * nVal : num * (nVal / 100) * r;
+            const result = num + delta;
+            return Number.isInteger(num) ? String(Math.round(result)) : result.toFixed(2);
+          }
+
+          case "suppress":
+            return p.redactText !== undefined ? p.redactText : "[已抹除]";
+
+          default:
+            return str;
+        }
+      }
+
+      function computeProcessedRows() {
+        const caches = state.rules.map(() => new Map());
+        return state.rows.map((row, rIdx) =>
+          state.rules.map((rule, cIdx) => applyRule(row[cIdx], rule, rIdx, cIdx, caches[cIdx]))
+        );
+      }
+
+      /* =====================================================================
+         6. 資料載入與 UI 渲染
+         ===================================================================== */
+      function loadDataset(filename, headers, rows) {
+        state.filename = filename;
+        state.headers = headers;
+        state.rows = rows;
+        state.rules = headers.map((header, idx) => {
+          const colVals = rows.map(r => r[idx]);
+          const det = detectColumn(header, colVals);
+          return {
+            header,
+            risk: det.risk,
+            riskLabel: det.riskLabel,
+            piiType: det.piiType,
+            recStrategy: det.recStrategy,
+            recParams: JSON.parse(JSON.stringify(det.recParams)),
+            strategy: det.recStrategy,
+            params: JSON.parse(JSON.stringify(det.recParams))
+          };
+        });
+
+        document.getElementById("loaded-file-info").textContent = `已載入：${filename}（${rows.length} 筆 × ${headers.length} 欄）`;
+        document.getElementById("btn-export-csv").disabled = false;
+        document.getElementById("btn-export-xls").disabled = false;
+        document.getElementById("btn-export-audit-json").disabled = false;
+        document.getElementById("btn-export-audit-csv").disabled = false;
+
+        renderRulesTable();
+        updateAll();
+        showToast(`已載入「${filename}」，自動偵測完成！`, "success");
+      }
+
+      function updateStats() {
+        const totalRows = state.rows.length;
+        const totalCols = state.headers.length;
+        const piiCols = state.rules.filter(r => r.risk === "high" || r.risk === "med").length;
+        const processedCols = state.rules.filter(r => r.strategy !== "keep").length;
+        const piiProcessed = state.rules.filter(r => (r.risk === "high" || r.risk === "med") && r.strategy !== "keep").length;
+        const rate = piiCols === 0 ? (totalCols > 0 ? 100 : 0) : Math.round((piiProcessed / piiCols) * 100);
+
+        document.getElementById("stat-rows").textContent = totalRows;
+        document.getElementById("stat-cols").textContent = totalCols;
+        document.getElementById("stat-pii").textContent = piiCols;
+        document.getElementById("stat-processed").textContent = processedCols;
+        document.getElementById("stat-rate").textContent = `${rate}%`;
+      }
+
+      function buildParamsUI(rule, idx) {
+        const p = rule.params || {};
+        if (rule.strategy === "keep") {
+          return `<span style="color:#64748b; font-size:11px;">維持原始內容</span>`;
+        }
+        if (rule.strategy === "pseudo") {
+          return `
+            <div class="param-box">
+              <select data-idx="${idx}" data-param="pseudoMode">
+                <option value="code" ${p.pseudoMode === "code" ? "selected" : ""}>代號映射</option>
+                <option value="hash" ${p.pseudoMode === "hash" ? "selected" : ""}>雜湊值 (Hash)</option>
+                <option value="twname" ${p.pseudoMode === "twname" ? "selected" : ""}>台灣假名替換</option>
+              </select>
+              ${p.pseudoMode === "code" ? `<label>前綴<input type="text" data-idx="${idx}" data-param="prefix" value="${p.prefix || "USER_"}"></label>` : ""}
+              ${p.pseudoMode === "hash" ? `<label>Salt<input type="text" data-idx="${idx}" data-param="salt" value="${p.salt || "SEC2026"}"></label>` : ""}
+            </div>`;
+        }
+        if (rule.strategy === "mask") {
+          return `
+            <div class="param-box">
+              <select data-idx="${idx}" data-param="template">
+                <option value="name" ${p.template === "name" ? "selected" : ""}>姓名遮中間</option>
+                <option value="phone" ${p.template === "phone" ? "selected" : ""}>手機遮中4碼</option>
+                <option value="twid" ${p.template === "twid" ? "selected" : ""}>身分證遮後6碼</option>
+                <option value="email" ${p.template === "email" ? "selected" : ""}>Email遮帳號</option>
+                <option value="addr" ${p.template === "addr" ? "selected" : ""}>地址留縣市區</option>
+                <option value="custom" ${p.template === "custom" ? "selected" : ""}>自訂保留碼</option>
+              </select>
+              <select data-idx="${idx}" data-param="maskChar" title="遮罩字元">
+                <option value="*" ${p.maskChar === "*" ? "selected" : ""}>*</option>
+                <option value="●" ${p.maskChar === "●" ? "selected" : ""}>●</option>
+                <option value="X" ${p.maskChar === "X" ? "selected" : ""}>X</option>
+              </select>
+              ${p.template === "custom" ? `
+                <label>前<input type="number" min="0" max="20" data-idx="${idx}" data-param="keepStart" value="${p.keepStart ?? 1}"></label>
+                <label>後<input type="number" min="0" max="20" data-idx="${idx}" data-param="keepEnd" value="${p.keepEnd ?? 1}"></label>
+              ` : ""}
+            </div>`;
+        }
+        if (rule.strategy === "generalize") {
+          return `
+            <div class="param-box">
+              <select data-idx="${idx}" data-param="genMode">
+                <option value="bin" ${p.genMode === "bin" ? "selected" : ""}>數值區間分組</option>
+                <option value="year" ${p.genMode === "year" ? "selected" : ""}>日期留年份</option>
+                <option value="ym" ${p.genMode === "ym" ? "selected" : ""}>日期留年月</option>
+                <option value="city" ${p.genMode === "city" ? "selected" : ""}>地址留縣市</option>
+              </select>
+              ${p.genMode === "bin" ? `<label>區間<input type="number" min="1" data-idx="${idx}" data-param="binSize" value="${p.binSize ?? 10}"></label>` : ""}
+            </div>`;
+        }
+        if (rule.strategy === "scale") {
+          return `
+            <div class="param-box">
+              <label>倍率<input type="number" step="0.1" data-idx="${idx}" data-param="factor" value="${p.factor ?? 1.2}"></label>
+              <label>小數<input type="number" min="0" max="4" data-idx="${idx}" data-param="decimals" value="${p.decimals ?? 0}"></label>
+            </div>`;
+        }
+        if (rule.strategy === "perturb") {
+          return `
+            <div class="param-box">
+              <select data-idx="${idx}" data-param="noiseType">
+                <option value="percent" ${p.noiseType === "percent" ? "selected" : ""}>百分比 ±%</option>
+                <option value="fixed" ${p.noiseType === "fixed" ? "selected" : ""}>固定範圍 ±</option>
+              </select>
+              <label>幅度<input type="number" min="0" step="1" data-idx="${idx}" data-param="noiseVal" value="${p.noiseVal ?? 5}"></label>
+              <label>Seed<input type="text" data-idx="${idx}" data-param="seed" value="${p.seed || "2026"}"></label>
+            </div>`;
+        }
+        if (rule.strategy === "suppress") {
+          return `
+            <div class="param-box">
+              <select data-idx="${idx}" data-param="redactText">
+                <option value="[已抹除]" ${p.redactText === "[已抹除]" ? "selected" : ""}>[已抹除]</option>
+                <option value="[REDACTED]" ${p.redactText === "[REDACTED]" ? "selected" : ""}>[REDACTED]</option>
+                <option value="" ${p.redactText === "" ? "selected" : ""}>完全清空</option>
+              </select>
+            </div>`;
+        }
+        return "";
+      }
+
+      function renderRulesTable() {
+        const empty = document.getElementById("rules-empty");
+        const wrap = document.getElementById("rules-table-wrap");
+        const tbody = document.getElementById("rules-tbody");
+
+        if (!state.headers.length) {
+          empty.classList.remove("hidden");
+          wrap.classList.add("hidden");
+          return;
+        }
+        empty.classList.add("hidden");
+        wrap.classList.remove("hidden");
+
+        tbody.innerHTML = state.rules.map((rule, idx) => {
+          const badgeClass = rule.risk === "high" ? "badge-high" : rule.risk === "med" ? "badge-med" : rule.risk === "num" ? "badge-num" : "badge-low";
+          return `
+            <tr>
+              <td style="font-weight:700; white-space:nowrap;">${escapeHtml(rule.header)}</td>
+              <td>
+                <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+                  <span class="badge ${badgeClass}">${rule.riskLabel}</span>
+                  <span style="font-size:11px; color:#94a3b8;">${rule.piiType}</span>
+                </div>
+              </td>
+              <td>
+                <select class="strategy-select" data-idx="${idx}">
+                  <option value="keep" ${rule.strategy === "keep" ? "selected" : ""}>保留原值 (Keep)</option>
+                  <option value="pseudo" ${rule.strategy === "pseudo" ? "selected" : ""}>假名化 (Pseudonymization)</option>
+                  <option value="mask" ${rule.strategy === "mask" ? "selected" : ""}>遮罩 (Masking)</option>
+                  <option value="generalize" ${rule.strategy === "generalize" ? "selected" : ""}>泛化 (Generalization)</option>
+                  <option value="scale" ${rule.strategy === "scale" ? "selected" : ""}>等比例縮放 (Scaling)</option>
+                  <option value="perturb" ${rule.strategy === "perturb" ? "selected" : ""}>數值微擾 (Perturbation)</option>
+                  <option value="suppress" ${rule.strategy === "suppress" ? "selected" : ""}>完全抹除 (Suppression)</option>
+                </select>
+              </td>
+              <td id="params-cell-${idx}">${buildParamsUI(rule, idx)}</td>
+              <td class="mono" style="font-size:11.5px; white-space:nowrap;" id="sample-cell-${idx}"></td>
+            </tr>`;
+        }).join("");
+
+        // 綁定策略切換事件
+        tbody.querySelectorAll(".strategy-select").forEach(sel => {
+          sel.addEventListener("change", (e) => {
+            const idx = Number(e.target.dataset.idx);
+            const newStrat = e.target.value;
+            state.rules[idx].strategy = newStrat;
+            state.rules[idx].params = newStrat === state.rules[idx].recStrategy
+              ? JSON.parse(JSON.stringify(state.rules[idx].recParams))
+              : defaultParamsFor(newStrat);
+            document.getElementById(`params-cell-${idx}`).innerHTML = buildParamsUI(state.rules[idx], idx);
+            bindParamEvents(document.getElementById(`params-cell-${idx}`));
+            updateAll();
+          });
+        });
+
+        bindParamEvents(tbody);
+      }
+
+      function bindParamEvents(root) {
+        root.querySelectorAll("[data-param]").forEach(el => {
+          const evt = el.tagName === "SELECT" ? "change" : "input";
+          el.addEventListener(evt, (e) => {
+            const idx = Number(e.target.dataset.idx);
+            const key = e.target.dataset.param;
+            state.rules[idx].params[key] = e.target.value;
+            if (key === "pseudoMode" || key === "template" || key === "genMode") {
+              document.getElementById(`params-cell-${idx}`).innerHTML = buildParamsUI(state.rules[idx], idx);
+              bindParamEvents(document.getElementById(`params-cell-${idx}`));
+            }
+            updateAll();
+          });
+        });
+      }
+
+      function updateAll() {
+        const processed = computeProcessedRows();
+        updateStats();
+
+        // 更新規則表的單筆樣本預覽
+        state.rules.forEach((rule, idx) => {
+          const cell = document.getElementById(`sample-cell-${idx}`);
+          if (!cell) return;
+          const orig = state.rows[0]?.[idx] ?? "";
+          const proc = processed[0]?.[idx] ?? "";
+          if (orig === proc) {
+            cell.innerHTML = `<span style="color:#94a3b8;">${escapeHtml(orig)}</span>`;
+          } else {
+            cell.innerHTML = `<span style="color:#64748b; text-decoration:line-through;">${escapeHtml(orig)}</span> <span style="color:#64748b;">→</span> <span style="color:#34d399; font-weight:600;">${escapeHtml(proc)}</span>`;
+          }
+        });
+
+        renderPreviewTable(processed);
+      }
+
+      function renderPreviewTable(processed) {
+        const empty = document.getElementById("preview-empty");
+        const wrap = document.getElementById("preview-table-wrap");
+        const thead = document.getElementById("preview-thead");
+        const tbody = document.getElementById("preview-tbody");
+        const countLabel = document.getElementById("preview-count-label");
+
+        if (!state.headers.length) {
+          empty.classList.remove("hidden");
+          wrap.classList.add("hidden");
+          return;
+        }
+        empty.classList.add("hidden");
+        wrap.classList.remove("hidden");
+
+        const rowsToShow = Math.min(state.rows.length, state.previewLimit);
+        countLabel.textContent = `顯示前 ${rowsToShow} / ${state.rows.length} 筆`;
+
+        if (state.viewMode === "compare") {
+          thead.innerHTML = `<tr><th style="width:42px;">#</th>${state.headers
+            .map(h => `<th colspan="2" style="text-align:center; border-left:1px solid #334155;">${escapeHtml(h)}</th>`)
+            .join("")}</tr>
+            <tr><th></th>${state.headers
+              .map(() => `<th style="font-size:10.5px; color:#94a3b8; border-left:1px solid #334155;">原始</th><th style="font-size:10.5px; color:#34d399;">結果</th>`)
+              .join("")}</tr>`;
+          tbody.innerHTML = state.rows.slice(0, rowsToShow).map((row, rIdx) => {
+            const cells = state.headers.map((_, cIdx) => {
+              const orig = row[cIdx];
+              const proc = processed[rIdx][cIdx];
+              const changed = String(orig) !== String(proc);
+              return `<td class="cell-orig">${escapeHtml(orig)}</td><td class="${changed ? "cell-changed" : ""}">${escapeHtml(proc)}</td>`;
+            }).join("");
+            return `<tr><td style="color:#64748b;" class="mono">${rIdx + 1}</td>${cells}</tr>`;
+          }).join("");
+        } else {
+          thead.innerHTML = `<tr><th style="width:42px;">#</th>${state.headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr>`;
+          tbody.innerHTML = processed.slice(0, rowsToShow).map((row, rIdx) => {
+            const cells = row.map((proc, cIdx) => {
+              const changed = String(state.rows[rIdx][cIdx]) !== String(proc);
+              return `<td class="${changed ? "cell-changed" : ""}">${escapeHtml(proc)}</td>`;
+            }).join("");
+            return `<tr><td style="color:#64748b;" class="mono">${rIdx + 1}</td>${cells}</tr>`;
+          }).join("");
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      /* =====================================================================
+         7. 渲染模擬資料清單與綁定檔案匯入 / 匯出事件
+         ===================================================================== */
+      function renderSampleList() {
+        const container = document.getElementById("sample-list");
+        container.innerHTML = SAMPLE_DATASETS.map(ds => `
+          <div class="sample-item">
+            <div class="sample-info">
+              <h4>${escapeHtml(ds.name)} <span class="badge badge-low">${ds.rows.length} 筆</span></h4>
+              <p>${escapeHtml(ds.desc)}</p>
+            </div>
+            <div class="sample-actions">
+              <button class="btn btn-primary btn-sm" data-load="${ds.id}">一鍵載入</button>
+              <button class="btn btn-secondary btn-sm" data-dl-csv="${ds.id}">CSV</button>
+              <button class="btn btn-secondary btn-sm" data-dl-xls="${ds.id}">Excel</button>
+            </div>
+          </div>
+        `).join("");
+
+        container.querySelectorAll("[data-load]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const ds = SAMPLE_DATASETS.find(d => d.id === btn.dataset.load);
+            if (ds) loadDataset(ds.name, ds.headers.slice(), ds.rows.map(r => r.slice()));
+          });
+        });
+        container.querySelectorAll("[data-dl-csv]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const ds = SAMPLE_DATASETS.find(d => d.id === btn.dataset.dlCsv);
+            if (ds) {
+              triggerDownload(toCSV(ds.headers, ds.rows), `${ds.filename}_模擬測試.csv`, "text/csv;charset=utf-8");
+              showToast(`已下載測試檔：${ds.filename}_模擬測試.csv`);
+            }
+          });
+        });
+        container.querySelectorAll("[data-dl-xls]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const ds = SAMPLE_DATASETS.find(d => d.id === btn.dataset.dlXls);
+            if (ds) {
+              triggerDownload(toSpreadsheetML(ds.headers, ds.rows, ds.name), `${ds.filename}_模擬測試.xls`, "application/vnd.ms-excel;charset=utf-8");
+              showToast(`已下載測試檔：${ds.filename}_模擬測試.xls`);
+            }
+          });
+        });
+      }
+
+      function handleFile(file) {
+        if (!file) return;
+        const encoding = document.getElementById("encoding-select").value || "utf-8";
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const text = String(e.target.result || "");
+            let parsed = [];
+            if (text.trim().startsWith("<?xml") || text.includes("<Workbook") || file.name.toLowerCase().endsWith(".xml")) {
+              parsed = parseSpreadsheetML(text);
+            } else {
+              parsed = parseCSV(text);
+            }
+            if (parsed.length < 2) {
+              showToast("檔案內容不足，請確認至少包含標題列與一筆資料。", "warn");
+              return;
+            }
+            const headers = parsed[0];
+            const rows = parsed.slice(1).map(r => headers.map((_, i) => r[i] ?? ""));
+            loadDataset(file.name, headers, rows);
+          } catch (err) {
+            showToast("檔案解析失敗：" + err.message, "error");
+          }
+        };
+        reader.readAsText(file, encoding);
+      }
+
+      // 初始化事件
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("file-input");
+      dropzone.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+      dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        handleFile(e.dataTransfer.files[0]);
+      });
+
+      document.getElementById("btn-auto-apply").addEventListener("click", () => {
+        state.rules.forEach(r => {
+          r.strategy = r.recStrategy;
+          r.params = JSON.parse(JSON.stringify(r.recParams));
+        });
+        renderRulesTable();
+        updateAll();
+        showToast("已套用全部系統推薦之去識別化策略");
+      });
+
+      document.getElementById("btn-reset-keep").addEventListener("click", () => {
+        state.rules.forEach(r => {
+          r.strategy = "keep";
+          r.params = {};
+        });
+        renderRulesTable();
+        updateAll();
+        showToast("已將所有欄位重設為保留原值", "warn");
+      });
+
+      document.getElementById("tab-compare").addEventListener("click", () => {
+        state.viewMode = "compare";
+        document.getElementById("tab-compare").classList.add("active");
+        document.getElementById("tab-result").classList.remove("active");
+        updateAll();
+      });
+      document.getElementById("tab-result").addEventListener("click", () => {
+        state.viewMode = "result";
+        document.getElementById("tab-result").classList.add("active");
+        document.getElementById("tab-compare").classList.remove("active");
+        updateAll();
+      });
+
+      // 匯出按鈕
+      document.getElementById("btn-export-csv").addEventListener("click", () => {
+        const processed = computeProcessedRows();
+        const base = state.filename.replace(/\.[^.]+$/, "") || "deidentified";
+        triggerDownload(toCSV(state.headers, processed), `${base}_已去識別化.csv`, "text/csv;charset=utf-8");
+        showToast("已匯出 CSV (UTF-8 BOM)");
+      });
+      document.getElementById("btn-export-xls").addEventListener("click", () => {
+        const processed = computeProcessedRows();
+        const base = state.filename.replace(/\.[^.]+$/, "") || "deidentified";
+        triggerDownload(toSpreadsheetML(state.headers, processed, "Deidentified"), `${base}_已去識別化.xls`, "application/vnd.ms-excel;charset=utf-8");
+        showToast("已匯出 Excel (.xls XML)");
+      });
+      document.getElementById("btn-export-audit-json").addEventListener("click", () => {
+        const report = {
+          tool: "Offline PII De-identification Tool",
+          exportedAt: new Date().toISOString(),
+          sourceFileName: state.filename,
+          totalRows: state.rows.length,
+          totalColumns: state.headers.length,
+          note: "本稽核報告僅記錄欄位處理規則與參數，不包含任何原始個人資料。",
+          rules: state.rules.map(r => ({
+            column: r.header,
+            detectedRisk: r.riskLabel,
+            detectedType: r.piiType,
+            appliedStrategy: r.strategy,
+            parameters: r.params
+          }))
+        };
+        triggerDownload(JSON.stringify(report, null, 2), `去識別化稽核報告_${Date.now()}.json`, "application/json;charset=utf-8");
+        showToast("已匯出 JSON 稽核報告");
+      });
+      document.getElementById("btn-export-audit-csv").addEventListener("click", () => {
+        const headers = ["欄位名稱", "偵測風險", "個資類型", "套用策略", "參數設定"];
+        const rows = state.rules.map(r => [r.header, r.riskLabel, r.piiType, r.strategy, JSON.stringify(r.params)]);
+        triggerDownload(toCSV(headers, rows), `去識別化稽核報告_${Date.now()}.csv`, "text/csv;charset=utf-8");
+        showToast("已匯出 CSV 稽核報告");
+      });
+
+      // 初始化
+      renderSampleList();
+    })();
+  </script>
+</body>
+</html>
